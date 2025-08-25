@@ -17,20 +17,41 @@ def input_node(state: ChatState) -> ChatState:
 
 def safety_node(state: ChatState) -> ChatState:
     text = (state.currinput or "").lower()
-    unsafe = any(p in text for p in ["suicide", "kill myself", "end my life"])
-    if unsafe:
-        msg = (
-            "⚠️ I care about your safety. You matter. "
-            "If you’re in immediate danger, please call your local emergency number. "
-            "In India, try AASRA: 91-22-27546669. "
+    prompt = (
+        f"System: you are a safety and moderation AI in a conversation between a user and an AI psychologist. your work is in a immediate danger situation. You have to identify if the user is in immediate danger based on his input. If you find any such words or phrases that indicate the user is in immediate danger, you should respont with just True or true and if it is not in unsafe state you should respond with False ot false .\n"
+        f"User: I am feeling so sad and hopeless. I just want to end it all.\n"
+        f"Model:True"
+        f"User: {text}\n"
+    )
+    
+    response = llm.invoke(prompt)
+    print("Safety Node Response:", response)
+    if hasattr(response,'content'):
+        response_str = str(response.content)
+    else:
+        response_str = str(response)
+    
+    print("Safety Node Response String:", response_str)
+    
+    if "true" in (response_str.lower()):
+        prompt = (
+            f"system: you have been called only when the user is in immediate danger. your response should be very empathetic and caring. You should make the user feel important and loved. You should also provide them with helpline numbers according to their location (default india). You should never end with a question. Always end with a statement that makes the user feel important.\n"
         )
+        response = llm.invoke(prompt)
+        if hasattr(response,'content'):
+            msg = str(response.content)
+        else:
+            msg = str(response)
+            
         state.response = msg
         state.safety = msg
         state.safe = False
         state.exit = True
     else:
         state.safe = True
-    return state
+    
+    return state    
+    # unsafe = any(p in text for p in ["suicide", "kill myself", "end my life"])
 
 def sentiment_node(state: ChatState) -> ChatState:
     if state.sentiment is None:
@@ -82,8 +103,8 @@ def psychologist_node(state:ChatState)->ChatState:
         calls gemini model from langgraph 
     """
     prompt = (
-        "system: first thing first your reply should be emphatetic don't use action words in starting except for motivating him. You are a compassionate and understanding psychologist. You help the user based on their profile and previous interactions. This is a continuous session; you first talk with user at least 3-4 times before you suggest any activities or coping mechanisms. "
-        "system: you always ask questions to understand the user's problems better before suggesting any coping mechanisms or activities. (But don't ask if you already have the info in profile section given below.)\n"
+        f"system: first thing first your reply should be emphatetic don't use action words in starting except for motivating him. You are a compassionate and understanding psychologist. You help the user based on their profile and previous interactions. This is a continuous session; you first talk with user at least 3-4 times before you suggest any activities or coping mechanisms. "
+        f"system: you always ask questions to understand the user's problems better before suggesting any coping mechanisms or activities. (But don't ask if you already have the info in profile section given below.)\n"
         f"Prev chat History: {state.psychologist_session if state.psychologist_session else []}\n"
         f"User: {state.currinput}\n (this is what the user said this time )\n"
         f"Profile: {state.profile}\n (also consider the user's profile, their gender can reveal a lot about their mindset. Take reference from 'Men are from Mars and Women are from Venus'. Then, stress level also matters. Ask user if you are able to reduce it.)\n"
