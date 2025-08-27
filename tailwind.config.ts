@@ -61,6 +61,20 @@ export default {
 					'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
+				},
+				// MindDaily custom colors
+				mindful: {
+					teal: 'hsl(var(--mindful-teal))',
+					'teal-soft': 'hsl(var(--mindful-teal-soft))',
+					lavender: 'hsl(var(--mindful-lavender))',
+					'lavender-soft': 'hsl(var(--mindful-lavender-soft))',
+					warm: 'hsl(var(--mindful-warm))',
+					'warm-soft': 'hsl(var(--mindful-warm-soft))'
+				},
+				therapy: {
+					navy: 'hsl(var(--therapy-navy))',
+					charcoal: 'hsl(var(--therapy-charcoal))',
+					surface: 'hsl(var(--therapy-surface))'
 				}
 			},
 			borderRadius: {
