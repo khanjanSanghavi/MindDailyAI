@@ -21,6 +21,12 @@ def safety_node(state: ChatState) -> ChatState:
         f"System: you are a safety and moderation AI in a conversation between a user and an AI psychologist. your work is in a immediate danger situation. You have to identify if the user is in immediate danger based on his input. If you find any such words or phrases that indicate the user is in immediate danger, you should respont with just True or true and if it is not in unsafe state you should respond with False ot false .\n"
         f"User: I am feeling so sad and hopeless. I just want to end it all.\n"
         f"Model:True"
+        f"User: i want to sucide\n"
+        f"Model:True"
+        f"User: I wan to die\n"
+        f"Model:True"
+        f"User: heeloooooo i am soo soo saddddd.\n"
+        f"Model:False"
         f"User: {text}\n"
     )
     
