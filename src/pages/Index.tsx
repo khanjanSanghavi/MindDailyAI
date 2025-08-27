@@ -5,6 +5,7 @@ import { ModeToggle } from '@/components/ModeToggle';
 import { ChatInterface } from '@/components/ChatInterface';
 import { JournalInterface } from '@/components/JournalInterface';
 import { MoodTracker } from '@/components/MoodTracker';
+import { TherapyDashboard } from '@/components/TherapyDashboard';
 import heroImage from '@/assets/hero-mindfulness.jpg';
 
 type Mode = 'chat' | 'journal';
@@ -64,7 +65,12 @@ const Index = () => {
         </header>
 
         {/* Main Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-140px)]">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 h-[calc(100vh-140px)]">
+          {/* Dashboard Sidebar */}
+          <div className="lg:col-span-1 overflow-y-auto">
+            <TherapyDashboard />
+          </div>
+          
           {/* Main Interface */}
           <div className="lg:col-span-2">
             {mode === 'chat' ? <ChatInterface /> : <JournalInterface />}

@@ -24,11 +24,18 @@ export function ChatInterface() {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
-      text: "Hello, I'm here to support you on your mental wellness journey. How are you feeling today?",
+      text: "Hello! Welcome to your safe space. I'm here to listen and support you through whatever you're experiencing. How are you feeling today?",
       sender: 'ai',
       timestamp: new Date()
     }
   ]);
+
+  const suggestedQuestions = [
+    "I'm feeling anxious about something...",
+    "I want to talk about my relationships",
+    "Help me process my emotions",
+    "I'm struggling with stress lately"
+  ];
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -135,6 +142,25 @@ export function ChatInterface() {
           )}
         </div>
       </ScrollArea>
+
+      {/* Suggested Questions */}
+      {messages.length === 1 && (
+        <div className="therapy-card mb-4">
+          <h4 className="text-sm font-medium text-foreground mb-3">How can I help you today?</h4>
+          <div className="grid grid-cols-1 gap-2">
+            {suggestedQuestions.map((question, index) => (
+              <Button
+                key={index}
+                variant="ghost"
+                className="justify-start text-left h-auto p-3 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                onClick={() => setInputValue(question)}
+              >
+                {question}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Input Area */}
       <div className="therapy-card">
