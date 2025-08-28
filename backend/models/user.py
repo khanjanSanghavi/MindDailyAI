@@ -9,3 +9,7 @@ class User(BaseModel):
     gathered_data: Optional[Dict[str, str]]
     password:str
     
+    
+class userLogin(BaseModel):
+    email:str
+    password:str

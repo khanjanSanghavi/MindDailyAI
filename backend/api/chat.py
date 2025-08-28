@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from llm.graph import build_graph
 from llm.nodesVer1 import run_pipeline 
-from models.chat import ChatRequest, ChatResponse
+from models.chatModels import ChatRequest, ChatResponse
 from models.chatState import ChatState,Profile
 router = APIRouter()
 graph = build_graph()
