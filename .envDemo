@@ -1,1 +1,2 @@
 GOOGLE_API_KEY = "[your gemini api key]"
+PG_DB_URL = "postgresql://postgres:mypassword@localhost:5432/mindDailyAI" #(you should have a databse with name - mindDailyAI in postgresql)

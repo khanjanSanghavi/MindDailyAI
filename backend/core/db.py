@@ -8,6 +8,8 @@ load_dotenv()
 PG_DB_URL = os.getenv("PG_DB_URL")
 engine = create_engine(PG_DB_URL) #type:ignore
 session = sessionmaker(autocommit= False , autoflush= False,bind= engine)
+import models.dbModels as DBModels
+
 
 def get_db():
     db = session()
@@ -15,3 +17,6 @@ def get_db():
         yield db
     finally: 
         db.close()
+
+#this line creates all the tables in the database which are defined in DBModels
+DBModels.base.metadata.create_all(bind=engine)
