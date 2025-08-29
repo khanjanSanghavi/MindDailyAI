@@ -1,28 +1,22 @@
 import { useState, useEffect } from 'react';
-import { Settings, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ModeToggle } from '@/components/ModeToggle';
 import { ChatInterface } from '@/components/ChatInterface';
 import { JournalInterface } from '@/components/JournalInterface';
-import { MoodTracker } from '@/components/MoodTracker';
-import { TherapyDashboard } from '@/components/TherapyDashboard';
+import { MoodGraph } from '@/components/MoodGraph';
+import { WelcomeSection } from '@/components/WelcomeSection';
+import { UserProfile } from '@/components/UserProfile';
 import heroImage from '@/assets/hero-mindfulness.jpg';
 
 type Mode = 'chat' | 'journal';
 
 const Index = () => {
   const [mode, setMode] = useState<Mode>('chat');
-  const [isDarkMode, setIsDarkMode] = useState(true);
 
   // Set dark mode by default
   useEffect(() => {
     document.documentElement.classList.add('dark');
   }, []);
-
-  const toggleTheme = () => {
-    setIsDarkMode(!isDarkMode);
-    document.documentElement.classList.toggle('dark');
-  };
 
   return (
     <div className="h-screen bg-background overflow-hidden">
@@ -48,37 +42,25 @@ const Index = () => {
           
           <div className="flex items-center gap-3">
             <ModeToggle mode={mode} onModeChange={setMode} />
-            
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleTheme}
-              className="rounded-xl"
-            >
-              {isDarkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-            </Button>
-            
-            <Button variant="ghost" size="icon" className="rounded-xl">
-              <Settings className="w-5 h-5" />
-            </Button>
+            <UserProfile />
           </div>
         </header>
 
         {/* Main Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 flex-1 min-h-0">
-          {/* Dashboard Sidebar */}
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 flex-1 min-h-0">
+          {/* Welcome Section */}
           <div className="lg:col-span-1 min-h-0 overflow-y-auto scrollbar-hide">
-            <TherapyDashboard />
+            <WelcomeSection />
           </div>
           
-          {/* Main Interface */}
-          <div className="lg:col-span-2 min-h-0 overflow-y-auto scrollbar-hide">
+          {/* Main Chat Interface */}
+          <div className="lg:col-span-3 min-h-0 overflow-y-auto scrollbar-hide">
             {mode === 'chat' ? <ChatInterface /> : <JournalInterface />}
           </div>
           
-          {/* Mood Tracking Sidebar */}
+          {/* Mood Graph */}
           <div className="lg:col-span-1 min-h-0 overflow-y-auto scrollbar-hide">
-            <MoodTracker />
+            <MoodGraph />
           </div>
         </div>
       </div>

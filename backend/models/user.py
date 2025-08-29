@@ -1,15 +1,11 @@
-# pydantic model for user
-from pydantic import BaseModel
-from typing import Optional,Dict
+from pydantic import BaseModel, EmailStr
+from typing import Optional
 
 class User(BaseModel):
-    id:Optional[int]
-    name : str
-    email: str
-    gathered_data: Optional[Dict[str, str]]
-    password:str
-    
-    
-class userLogin(BaseModel):
-    email:str
-    password:str
+    username: str
+    name: str
+    email: EmailStr
+    password: str
+
+class UserInDB(User):
+    hashed_password: str

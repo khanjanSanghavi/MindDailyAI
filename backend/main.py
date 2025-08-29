@@ -7,8 +7,10 @@ app = FastAPI(title="Mindful AI API", debug=True)
 
 # ✅ Add CORS middleware
 origins = [
-    "http://localhost:8080",   # React/Next dev server
-    "http://192.168.29.239:8080/",
+      "http://localhost:5173",
+    "http://localhost:3000",
+    "http://localhost:8080",   # keep if using 8080
+    "http://192.168.29.239:8080",
     # You can add your deployed frontend URL here later, e.g. "https://myapp.com"
 ]
 

@@ -9,14 +9,30 @@ import heroImage from '@/assets/hero-mindfulness.jpg';
 
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const navigate = useNavigate();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Simple navigation without actual authentication
-    navigate('/');
+
+    // ✅ Get stored user from localStorage
+    const storedUser = localStorage.getItem("user");
+    if (!storedUser) {
+      alert("❌ No account found. Please sign up first.");
+      return;
+    }
+
+    const user = JSON.parse(storedUser);
+
+    if (user.username === username && user.password === password) {
+      // ✅ Save session
+      localStorage.setItem("loggedInUser", JSON.stringify(user));
+      // alert("✅ Login successful!");
+      navigate("/");
+    } else {
+      alert("❌ Invalid username or password");
+    }
   };
 
   return (
@@ -49,14 +65,13 @@ const Login = () => {
           <CardContent>
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="username">User ID</Label>
                 <Input
-                  id="email"
-                  type="email"
-                  placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="bg-background/50"
+                  id="username"
+                  type="text"
+                  placeholder="Enter your user ID"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                   required
                 />
               </div>
@@ -99,10 +114,7 @@ const Login = () => {
               </div>
 
               <Button type="submit" className="w-full wellness-gradient text-white font-medium">
-               <Link  to="/index" 
-                  className="text-primary hover:text-primary/80 font-medium transition-colors">
                 Sign In
-               </Link>
               </Button>
             </form>
 
