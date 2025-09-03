@@ -1,7 +1,7 @@
 from fastapi import APIRouter,Depends
 from models.user import User,userLogin
 import models.dbModels as DBModels
-from core.db import session,engine,get_db
+from core.db import get_db
 from sqlalchemy.orm import Session 
 from fastapi import HTTPException
 from core.utils import hasshed_password,verify_password
@@ -9,8 +9,6 @@ from core.oauth2 import CREATE_ACCESS_TOKEN, VERIFY_ACCESS_TOKEN,get_current_use
 from fastapi.security import OAuth2PasswordRequestForm
 
 router = APIRouter()
-
-
 
 
 @router.get("/users")
@@ -39,7 +37,6 @@ def addUser(user:User,db:Session = Depends(get_db),current_user: dict = Depends(
         name= user.name,
         email = user.email,
         password = hashed_pas,
-        
     )
     # db.add(DBModels.User(**user.model_dump()))
     db.add(new_user)

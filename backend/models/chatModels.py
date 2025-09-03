@@ -5,7 +5,9 @@ from models.chatState import ChatState
 class ChatRequest(BaseModel):
     # id:str
     input: str
+    session_id: int | None = None
     state: Optional[ChatState] = None 
+    
     # state: Optional[Dict[str, Any]] = None
     # history: list[str]
     
