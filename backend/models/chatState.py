@@ -1,0 +1,36 @@
+from pydantic import BaseModel
+from typing import List, Optional
+
+class Profile(BaseModel):
+    known: bool
+    age: Optional[int] = None
+    gender: Optional[str] = None
+    sleep: Optional[int] = None
+    stress: Optional[str] = None
+
+class PsychologistExchange(BaseModel):
+    user: str
+    bot: str
+
+class Memory(BaseModel):
+    last_input: str
+    last_response: Optional[str]
+    history: List[PsychologistExchange] = []
+    history_len: int = 0
+    exited: bool = False
+    profile: Profile
+
+class ChatState(BaseModel):
+    input: str
+    currinput: str
+    sentiment: Optional[int] = None
+    empathy: Optional[str] = None
+    response: Optional[str] = None
+    profile: Optional[Profile] = None
+    profile_prompt: Optional[str] = None
+    safety: Optional[str] = None
+    safe: bool = True
+    psychologist_session: List[PsychologistExchange] = []
+    memory: Optional[Memory] = None
+    exit: bool = False
+    stage: Optional[str] = "start"

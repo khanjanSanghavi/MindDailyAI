@@ -1,0 +1,15 @@
+fastapi
+uvicorn[standard]
+pydantic
+requests
+langchain
+langgraph
+langchain-google-genai
+python-dotenv
+streamlit
+sqlalchemy
+psycopg2
+passlib[bcrypt]
+pyjwt
+python-jose[cryptography]
+python-multipart

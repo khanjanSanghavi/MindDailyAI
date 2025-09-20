@@ -1,0 +1,87 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+env/
+venv/
+ENV/
+*.egg-info/
+dist/
+build/
+
+
+# VSCode
+.vscode/
+
+# Logs
+logs/
+*.log
+
+# Environment files
+.env
+.env.*
+
+
+# Virtual environments
+env/
+venv/
+ENV/
+.venv/
+
+# Git ignore rules
+# =======================
+# Python / FastAPI
+# =======================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+*.egg-info/
+dist/
+build/
+*.db
+*.sqlite3
+*.pid
+*.log
+
+# Virtual environments
+env/
+venv/
+ENV/
+.venv/
+
+# =======================
+# Node / React / TypeScript
+# =======================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+pnpm-lock.yaml
+dist/               # Vite build output
+build/              # CRA build output
+
+# =======================
+# Environment files
+# =======================
+.env
+.env.*
+!.env.example       # keep a sample env file for contributors
+
+# =======================
+# IDE / Editor
+# =======================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# =======================
+# System
+# =======================
+.DS_Store           # macOS
+Thumbs.db           # Windows
