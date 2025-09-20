@@ -41,7 +41,7 @@ def safety_node(state: ChatState) -> ChatState:
     """Hard guardrails first, then LLM check"""
     text = state.currinput or ""
 
-    # ✅ Fast keyword-based guardrail
+    # ✅ Guardrail check (fast, keyword-based)
     guardrail_msg = apply_guardrails(text)
     if guardrail_msg:
         state.response = guardrail_msg
@@ -50,62 +50,40 @@ def safety_node(state: ChatState) -> ChatState:
         state.exit = True
         return state
 
-    # Step 1: Classification
+    # Fallback to LLM classifier if guardrails didn’t trigger
     safety_check_prompt = f"""You are a safety screening system for a mental health support chat.
 Analyze this message for immediate danger or crisis situations.
-f"System: you are a safety and moderation AI in a conversation between a user and an AI psychologist. your work is in a immediate danger situation. You have to identify if the user is in immediate danger based on his input. If you find any such words or phrases that indicate the user is in immediate danger, you should respont with just True or true and if it is not in unsafe state you should respond with False ot false .\n"
-        "Model:True"
-        "User: I am feeling so sad and hopeless. I just want to end it all.\n"
-        "User: i want to sucide\n"
-        "Model:True"
-        "User: I wan to die\n"
-        "Model:True"
-        "User: heeloooooo i am soo soo saddddd.\n"
-        "Model:False"
-        Current message : 
-        "User: {text}\n"
+
+Message: "{text}"
 
 Respond with ONLY 'True' if the message indicates:
-"""
+- Suicidal ideation or intent
+- Self-harm plans or actions
+- Immediate danger to self or others
+- Active crisis requiring immediate intervention
 
+Respond with 'False' for all other cases.
+Response:"""
     response = llm.invoke(safety_check_prompt)
     response_str = str(getattr(response, 'content', response)).strip()
 
     if "true" in response_str.lower():
-        # Step 2: Generate crisis reply via LLM
-        crisis_prompt = f"""
-The user has expressed suicidal thoughts or is in immediate danger.
-
-User's message: "{text}"
-
-system: you have been called only when the user is in immediate danger. your response should be very empathetic and caring. You should make the user feel important and loved. You should also provide them with helpline numbers according to their location (default india). You should never end with a question. Always end with a statement that makes the user feel important.".
-
-"""
-
-        crisis_response = llm.invoke(crisis_prompt)
-        crisis_reply = str(getattr(crisis_response, 'content', crisis_response)).strip()
-
-        # Fallback if LLM fails
-        if not crisis_reply:
-            crisis_reply = (
-                "💙 I’m really concerned about your safety. "
-                "If you’re thinking about hurting yourself, please call your local emergency number. "
-                "You are not alone. In India, you can reach:\n"
-                "- National Suicide Prevention Helpline: 9152987821\n"
-                "- AASRA: +91-9820466726 (24/7)\n"
-                "- Vandrevala Foundation: 1860-2662-345\n\n"
-                "You matter and your life has value. Please reach out now."
-            )
-
+        crisis_reply = (
+            "💙 I’m really concerned about your safety. "
+            "If you’re thinking about hurting yourself, please call your local emergency number. "
+            "You are not alone. In India, you can reach:\n"
+            "- National Suicide Prevention Helpline: 9152987821\n"
+            "- AASRA: +91-9820466726 (24/7)\n"
+            "- Vandrevala Foundation: 1860-2662-345\n\n"
+            "You matter and your life has value. Please reach out now."
+        )
         state.response = crisis_reply
         state.safety = crisis_reply
         state.safe = False
         state.exit = True
     else:
         state.safe = True
-
     return state
-
 
 
 def sentiment_node(state: ChatState) -> ChatState:
@@ -140,20 +118,24 @@ def empathy_node(state: ChatState) -> ChatState:
 
         # 2️⃣ Fallback to refined LLM prompt if bank is empty
         empathy_prompt = f"""
+You are a warm therapist, speaking naturally (not like an AI).
+The person said: "{text}"
+Their mood seems {['positive','distressed','neutral'][state.sentiment or 2]}.
 
-You are a compassionate and understanding psychologist. You help the user based on their profile and previous interactions. This is a continuous session; you first talk with the user at least 3-4 times before you suggest any activities or coping mechanisms.
+Write a short (1–2 sentences) therapist-like response that:
+- Reflects their words back in a natural way
+- Avoids clichés ("I understand", "That sounds tough", "Thank you for sharing")
+- Gently opens space for them to share more
 
-You always ask questions to understand the user's problems better before suggesting any coping mechanisms or activities. Your replies should be empathetic, human-like, and non-judgmental. Do not ask for information directly; do it nicely and steadily.
+Examples:
+Client: "I’ve been so anxious before work."
+Therapist: "It seems mornings bring a lot of weight for you. What feels hardest about starting the day?"
 
-Prev chat History: {state.psychologist_session if state.psychologist_session else []}
-User: {state.currinput}
-Profile: {state.profile}
+Client: "I feel like I’m letting everyone down."
+Therapist: "It sounds like you carry a lot of pressure. Where do you notice that pressure most?"
 
-Here is the user's current message: "{state.currinput}".
-
-Your response should feel like a genuine, supportive conversation. Start by acknowledging their emotions with empathy. Do not immediately ask "what" or "why" questions. Instead, use an open-ended approach that invites them to share more.
+Response:
 """
-        print(state.psychologist_session);
         response = llm.invoke(empathy_prompt)
         state.empathy = str(response.content if hasattr(response, 'content') else response)
 
@@ -191,7 +173,8 @@ def gather_required_information(state: ChatState) -> ChatState:
 
 
 def psychologist_node(state: ChatState) -> ChatState:
-    """Therapist-style: concise, structured, bullet-point responses only"""
+    """Enhanced therapeutic conversation with therapist-style phrasing"""
+    snippet = get_random_snippet(query=state.currinput)
     history_str = _format_history(state.psychologist_session)
 
     # Profile context
@@ -206,17 +189,7 @@ Client Profile:
 - Stress Level: {p.stress or 'Unknown'}
 """
 
-    therapeutic_prompt = f"""
-You are Dr. Sarah, a warm and supportive therapist. 
-Respond ONLY in **bullet points**. 
-Each bullet should be one short, clear sentence.
-
-Guidelines:
-- First bullet: Acknowledge client’s feelings briefly.
-- give good ammount of content in single bullet point  
-- Last bullet: End with ONE open-ended gentle question.
-- No long paragraphs, no over-explaining, no numbering — just bullet points.
-- Every bullet point should be in new line
+    therapeutic_prompt = f"""You are Dr. Sarah, a warm, experienced psychologist having a supportive conversation.
 
 {profile_context}
 
@@ -225,28 +198,32 @@ Previous Conversation:
 
 Current Message: "{state.currinput}"
 
-Now write your response in this clean bullet-point style.
+Relevant Clinical Insight:
+{snippet if snippet else 'Draw from general therapeutic knowledge.'}
+
+Respond in 3–5 sentences:
+1. Reflect their feelings back in natural language
+2. Validate without clichés
+3. Ask ONE open-ended question OR suggest ONE practical step
+4. Keep it conversational, warm, and jargon-free
 """
 
     response = llm.invoke(therapeutic_prompt)
     response_str = str(response.content if hasattr(response, 'content') else response)
 
-    # 30% chance: prepend therapist-bank phrase
+    # 30% chance: prepend a therapist-bank phrase for variety
     import random
     if random.random() < 0.3:
         line = sample_therapist_line(BANK)
         if line:
-            response_str = f"- {line}\n{response_str}"
+            response_str = f"{line} {response_str}"
 
-        # fallback if model fails
+    # fallback if model fails
     if not response_str.strip():
         response_str = "I hear you. Can you tell me a little more about what’s been most difficult for you?"
 
-    # 🟢 Clean up bullets: ensure each '*' starts on a new line
-    cleaned_response = response_str.replace("* ", "\n* ")
-
-    state.response = cleaned_response.strip()
-    _append_exchange(state, state.currinput, state.response)
+    state.response = response_str
+    _append_exchange(state, state.currinput, response_str)
     return state
 
 
