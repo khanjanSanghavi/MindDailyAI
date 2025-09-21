@@ -166,18 +166,65 @@ const ProfileInsights = () => {
     setAchievements(achievementsList);
   };
 
-  const handleSave = () => {
-    localStorage.setItem('userName', userInfo.name);
-    localStorage.setItem('userEmail', userInfo.email);
-    localStorage.setItem('userBio', userInfo.bio);
-    
-    toast({
-      title: "Profile updated",
-      description: "Your information has been saved successfully.",
-    });
-    
-    setIsEditing(false);
+  const handleSave = async () => {
+    try {
+      const token = localStorage.getItem("accessToken"); // adjust key if different
+      if (!token) {
+        toast({
+          title: "Unauthorized",
+          description: "Please log in again to update profile.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const response = await fetch("http://localhost:8000/api/profile", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: userInfo.name,
+          email: userInfo.email,
+          bio: userInfo.bio,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to update profile");
+      }
+
+      const updatedUser = await response.json();
+
+      // Update state and localStorage
+      setUserInfo(prev => ({
+        ...prev,
+        name: updatedUser.name,
+        email: updatedUser.email,
+        bio: updatedUser.bio,
+      }));
+
+      localStorage.setItem("userName", updatedUser.name);
+      localStorage.setItem("userEmail", updatedUser.email);
+      localStorage.setItem("userBio", updatedUser.bio);
+
+      toast({
+        title: "Profile updated",
+        description: "Your information has been saved successfully.",
+      });
+      setIsEditing(false);
+
+    } catch (err: any) {
+      console.error(err);
+      toast({
+        title: "Update failed",
+        description: err.message || "Something went wrong.",
+        variant: "destructive",
+      });
+    }
   };
+
 
   const unlockedAchievements = achievements.filter(a => a.unlocked);
   const progressAchievements = achievements.filter(a => !a.unlocked && a.progress !== undefined);

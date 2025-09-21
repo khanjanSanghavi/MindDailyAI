@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Eye, EyeOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import axios from "axios";
 
 const LoginForm = () => {
   const navigate = useNavigate();
@@ -18,29 +19,37 @@ const LoginForm = () => {
   });
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    
-    // Simulate login
-    setTimeout(() => {
-      // Demo: Set role based on email
-      const role = formData.email.includes('admin') || formData.email.includes('psychologist') ? 'Psychologist' : 'User';
-      const name = formData.email.split('@')[0];
-      
-      localStorage.setItem('userRole', role);
-      localStorage.setItem('userName', name);
-      localStorage.setItem('isAuthenticated', 'true');
-      
-      toast({
-        title: "Welcome back!",
-        description: `Successfully logged in. Good to see you again!`,
-      });
-      
-      navigate('/dashboard');
-      setLoading(false);
-    }, 1500);
-  };
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setLoading(true);
+
+  try {
+    const res = await axios.post("http://localhost:8000/auth/login", {
+      email: formData.email,
+      password: formData.password,
+    });
+
+    // Save JWT token in localStorage
+    localStorage.setItem("accessToken", res.data.access_token);
+
+    toast({
+      title: "Welcome back!",
+      description: `Successfully logged in.`,
+    });
+
+    navigate("/dashboard"); // redirect after login
+  } catch (err: any) {
+    toast({
+      title: "Login failed",
+      description: err.response?.data?.detail || "Invalid credentials",
+      variant: "destructive",
+    });
+  } finally {
+    setLoading(false);
+  }
+};
+
+
 
   const handleInputChange = (field: string, value: string | boolean) => {
     setFormData(prev => ({ ...prev, [field]: value }));

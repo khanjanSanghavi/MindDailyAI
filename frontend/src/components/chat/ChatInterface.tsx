@@ -65,64 +65,72 @@ const ChatInterface = () => {
   });
   // --------------------------------------------------------
 
-  const handleSendMessage = async () => {
-    if (!newMessage.trim()) return;
+const handleSendMessage = async () => {
+  if (!newMessage.trim()) return;
 
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      sender: 'user',
-      content: newMessage,
+  const userMessage: Message = {
+    id: Date.now().toString(),
+    sender: 'user',
+    content: newMessage,
+    timestamp: new Date()
+  };
+
+  setMessages(prev => [...prev, userMessage]);
+  setMessageCount(prev => prev + 1);
+  setNewMessage('');
+  setIsTyping(true);
+
+  try {
+    const token = localStorage.getItem("accessToken");
+    if (!token) throw new Error("User not logged in");
+
+    const state = buildState(userMessage.content);
+
+    const res = await fetch("http://127.0.0.1:8000/api/chat", {
+      method: "POST",
+      headers: { 
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`  // <-- attach JWT here
+      },
+      body: JSON.stringify({ input: userMessage.content, state })
+    });
+
+    if (!res.ok) throw new Error(`Error ${res.status}`);
+    const data = await res.json();
+
+    const aiResponse: Message = {
+      id: (Date.now() + 1).toString(),
+      sender: 'mindtwin',
+      content: data.response || "⚠️ Something went wrong, please try again.",
       timestamp: new Date()
     };
 
-    setMessages(prev => [...prev, userMessage]);
-    setMessageCount(prev => prev + 1);
-    setNewMessage('');
-    setIsTyping(true);
+    setMessages(prev => [...prev, aiResponse]);
 
-    try {
-      const state = buildState(userMessage.content);
+    // ------------------ DISPATCH SENTIMENT ------------------
+    const sentiment = data.sentiment ?? 5;
+    const today = new Date().toLocaleDateString("en-US", { weekday: "short" });
+    window.dispatchEvent(
+      new CustomEvent("newMood", {
+        detail: { day: today, mood: sentiment, sentiment: sentiment * 10 }
+      })
+    );
+    // -------------------------------------------------------
 
-      const res = await fetch("http://127.0.0.1:8000/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input: userMessage.content, state })
-      });
+  } catch (err) {
+    const aiResponse: Message = {
+      id: (Date.now() + 1).toString(),
+      sender: 'mindtwin',
+      content: "❌ Server error. Please try again.",
+      timestamp: new Date()
+    };
+    setMessages(prev => [...prev, aiResponse]);
+    console.error("Chat error:", err);
+  } finally {
+    setIsTyping(false);
+  }
+};
 
-      if (!res.ok) throw new Error(`Error ${res.status}`);
-      const data = await res.json();
-
-      const aiResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        sender: 'mindtwin',
-        content: data.response || "⚠️ Something went wrong, please try again.",
-        timestamp: new Date()
-      };
-
-      setMessages(prev => [...prev, aiResponse]);
-
-      // ------------------ DISPATCH SENTIMENT ------------------
-      const sentiment = data.sentiment ?? 5;
-      const today = new Date().toLocaleDateString("en-US", { weekday: "short" });
-      window.dispatchEvent(
-        new CustomEvent("newMood", {
-          detail: { day: today, mood: sentiment, sentiment: sentiment * 10 }
-        })
-      );
-      // -------------------------------------------------------
-
-    } catch (err) {
-      const aiResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        sender: 'mindtwin',
-        content: "❌ Server error. Please try again.",
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, aiResponse]);
-    } finally {
-      setIsTyping(false);
-    }
-  };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
