@@ -1,0 +1,17 @@
+run this it will switch to your virtual environment
+
+1).\.venv\Scripts\activate
+pip install langchain-openai
+
+2)to run backend 
+cd backend
+uvicorn main:app --reload
+
+3) to run frontend 
+
+npm run dev
+
+ key -- AIzaSyAqwxomtDCTTsjEcfE_rU6RIgjbkJWPclQ
+
+
+ secret -- 	rmQym1E-oXbVl-DVfQwy9AlXo90K7Q

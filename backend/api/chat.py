@@ -56,6 +56,7 @@ def chat_endpoint(req: ChatRequest,
     new_state = run_pipeline(state)
     resp = new_state.response or new_state.safety or "Thanks for your message."
 
+<<<<<<< HEAD
     # 4️⃣ Save conversation (user + assistant)
     user_msg = DBModels.Conversation(
         user_id=current_user["id"],
@@ -79,3 +80,26 @@ def chat_endpoint(req: ChatRequest,
         state=new_state,
            # frontend can just keep reusing this
     )
+=======
+    return ChatResponse(response=resp, state=new_state)
+
+
+# from fastapi import APIRouter
+# from pydantic import BaseModel
+# from llm.graph import build_graph
+# from models.chat import ChatRequest, ChatResponse
+
+
+# router = APIRouter()
+
+# graph = build_graph()
+
+# @router.post("/chat",response_model=ChatResponse)
+# def chat_endpoint(request:ChatRequest):
+#     state = {"currinput": request.input, "input": request.input}
+#     new_state = graph.invoke(state) #type: ignore
+#     return ChatResponse(
+#         response=new_state.get("response", ""),
+#         state=new_state
+#     )
+>>>>>>> 820e1b119a6a8ff197f57bb8b525993ed6ee666f

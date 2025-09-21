@@ -1,0 +1,344 @@
+{
+  "appInfo": {
+    "name": "MindDaily",
+    "chatbotName": "MindTwin",
+    "tagline": "Your mindful companion for mental wellness",
+    "description": "A therapeutic platform connecting users with personalized mental health support"
+  },
+  "routes": {
+    "splash": "/",
+    "register": "/register",
+    "login": "/login", 
+    "dashboard": "/dashboard",
+    "chat": "/chat",
+    "journal": "/journal",
+    "journal-library": "/journal-library",
+    "breakdown": "/breakdown",
+    "breakdown-library": "/breakdown-library",
+    "mood-check": "/mood-check",
+    "profile": "/profile",
+    "insights": "/insights",
+    "admin": "/admin"
+  },
+  "userFields": {
+    "registration": {
+      "name": { "type": "text", "required": true, "label": "Full Name" },
+      "email": { "type": "email", "required": true, "label": "Email Address" },
+      "password": { "type": "password", "required": true, "label": "Password", "minLength": 8 },
+      "role": { "type": "select", "required": true, "label": "I am a", "options": ["User", "Psychologist"] },
+      "terms": { "type": "checkbox", "required": true, "label": "I agree to the Terms and Conditions" }
+    },
+    "profile": {
+      "name": { "type": "text", "label": "Full Name" },
+      "email": { "type": "email", "label": "Email Address" },
+      "dateJoined": { "type": "date", "label": "Member Since", "readonly": true },
+      "avatar": { "type": "file", "label": "Profile Picture" },
+      "bio": { "type": "textarea", "label": "About You", "maxLength": 500 }
+    },
+    "insights": {
+      "journalingStreak": { "type": "number", "label": "Current Journaling Streak", "readonly": true },
+      "totalSessions": { "type": "number", "label": "Total Chat Sessions", "readonly": true },
+      "averageMood": { "type": "number", "label": "Average Mood Score", "readonly": true },
+      "lastActive": { "type": "datetime", "label": "Last Activity", "readonly": true },
+      "totalJournalEntries": { "type": "number", "label": "Total Journal Entries", "readonly": true },
+      "daysActive": { "type": "number", "label": "Days Active", "readonly": true }
+    },
+    "achievements": {
+      "first_journal": { "title": "First Steps", "description": "Write your first journal entry", "category": "journaling" },
+      "journal_streak_3": { "title": "Building Habits", "description": "Maintain a 3-day journaling streak", "category": "consistency" },
+      "journal_streak_7": { "title": "Week Warrior", "description": "Maintain a 7-day journaling streak", "category": "consistency" },
+      "first_chat": { "title": "Breaking the Ice", "description": "Complete your first chat session", "category": "engagement" },
+      "mindful_writer": { "title": "Mindful Writer", "description": "Write 10 journal entries", "category": "journaling" },
+      "wellness_champion": { "title": "Wellness Champion", "description": "Use all three main features", "category": "engagement" },
+      "consistency_master": { "title": "Consistency Master", "description": "Stay active for 30 days", "category": "consistency" }
+    }
+  },
+  "journalFields": {
+    "entry": {
+      "id": { "type": "uuid", "primary": true },
+      "date": { "type": "date", "required": true, "label": "Date" },
+      "title": { "type": "text", "label": "Title", "maxLength": 200 },
+      "content": { "type": "textarea", "required": true, "label": "How was your day?", "maxLength": 5000 },
+      "mood": { "type": "select", "label": "Overall Mood", "options": ["Excellent", "Good", "Neutral", "Difficult", "Struggling"] },
+      "tags": { "type": "array", "label": "Tags", "maxItems": 10 },
+      "isLocked": { "type": "boolean", "default": false, "label": "Entry Locked (36h rule)" },
+      "editableUntil": { "type": "datetime", "label": "Editable Until (36h rule)", "readonly": true },
+      "createdAt": { "type": "datetime", "readonly": true },
+      "updatedAt": { "type": "datetime", "readonly": true }
+    },
+    "library": {
+      "searchFilters": { "type": "array", "label": "Search Filters", "options": ["Date", "Mood", "Tags", "Content"] },
+      "sortOptions": { "type": "select", "label": "Sort By", "options": ["Date (Newest)", "Date (Oldest)", "Mood", "Title"] },
+      "viewModes": { "type": "select", "label": "View Mode", "options": ["Card", "List", "Calendar"] }
+    }
+  },
+  "chatFields": {
+    "session": {
+      "id": { "type": "uuid", "primary": true },
+      "userId": { "type": "uuid", "required": true },
+      "title": { "type": "text", "label": "Session Title", "maxLength": 200 },
+      "startTime": { "type": "datetime", "required": true },
+      "endTime": { "type": "datetime" },
+      "duration": { "type": "number", "label": "Duration (minutes)" },
+      "summary": { "type": "textarea", "label": "Session Summary", "maxLength": 1000 },
+      "moodKeywords": { "type": "array", "label": "Mood Keywords" },
+      "conversationHighlights": { "type": "array", "label": "Key Conversation Points" }
+    },
+    "message": {
+      "id": { "type": "uuid", "primary": true },
+      "sessionId": { "type": "uuid", "required": true },
+      "sender": { "type": "select", "required": true, "options": ["user", "mindtwin"] },
+      "content": { "type": "textarea", "required": true, "maxLength": 2000 },
+      "timestamp": { "type": "datetime", "required": true },
+      "messageType": { "type": "select", "options": ["text", "voice", "image"] }
+    }
+  },
+  "breakdownFields": {
+    "entry": {
+      "id": { "type": "uuid", "primary": true },
+      "userId": { "type": "uuid", "required": true },
+      "scenario": { "type": "select", "label": "Breakdown Type", "options": ["panic_attack", "anxiety_spike", "sudden_sadness", "overwhelming_stress", "free_write"] },
+      "content": { "type": "textarea", "required": true, "label": "Express yourself freely...", "maxLength": 10000 },
+      "intensity": { "type": "select", "label": "How intense are you feeling?", "options": ["mild", "moderate", "high", "severe"] },
+      "triggers": { "type": "array", "label": "What triggered this?", "maxItems": 5 },
+      "copingUsed": { "type": "array", "label": "Coping techniques used", "options": ["Breathing", "Affirmations", "Voice Note", "Grounding", "Writing"] },
+      "voiceNote": { "type": "file", "label": "Voice Recording", "accept": "audio/*" },
+      "guidedQuestions": { "type": "array", "label": "Guided Questions Asked" },
+      "timestamp": { "type": "datetime", "required": true },
+      "followUpNeeded": { "type": "boolean", "label": "Request follow-up" },
+      "isMultipleEntries": { "type": "boolean", "default": true, "description": "Supports multiple breakdown entries per user" },
+      "editableUntil": { "type": "datetime", "description": "36-hour rule for editing breakdown entries", "readonly": true }
+    },
+    "library": {
+      "searchFilters": { "type": "array", "label": "Search Filters", "options": ["Date", "Scenario", "Intensity", "Content"] },
+      "sortOptions": { "type": "select", "label": "Sort By", "options": ["Date (Newest)", "Date (Oldest)", "Intensity", "Scenario"] },
+      "viewModes": { "type": "select", "label": "View Mode", "options": ["Card", "List"] },
+      "playbackSupport": { "type": "boolean", "default": true, "description": "Supports voice note playback" }
+    },
+    "scenarios": {
+      "panic_attack": {
+        "title": "Panic Attack",
+        "description": "Sudden overwhelming fear or anxiety",
+        "questions": [
+          "Can you name 5 things you can see around you right now?",
+          "What's one safe thing you can touch or hold?",
+          "Remember: This feeling will pass. You are safe."
+        ],
+        "suggestions": ["4-7-8 Breathing", "5-4-3-2-1 Grounding", "Calming Affirmations"]
+      },
+      "anxiety_spike": {
+        "title": "Anxiety Spike", 
+        "description": "Racing thoughts and worry",
+        "questions": [
+          "What specifically is making you feel anxious right now?",
+          "Is this something you can control or influence?", 
+          "What would you tell a friend in this situation?"
+        ],
+        "suggestions": ["Box Breathing", "Write Your Worries", "Gentle Movement"]
+      },
+      "sudden_sadness": {
+        "title": "Sudden Sadness",
+        "description": "Overwhelming feelings of sadness or grief", 
+        "questions": [
+          "It's okay to feel sad. What might have triggered this feeling?",
+          "What's one small thing that usually comforts you?",
+          "Remember: Your feelings are valid and temporary."
+        ],
+        "suggestions": ["Self-Comfort Techniques", "Express Through Words", "Reach Out for Support"]
+      },
+      "overwhelming_stress": {
+        "title": "Overwhelming Stress",
+        "description": "Feeling completely overwhelmed",
+        "questions": [
+          "What's the most urgent thing on your mind right now?",
+          "Can you break this down into smaller, manageable steps?",
+          "What's one thing you can let go of today?"
+        ],
+        "suggestions": ["Priority Setting", "Stress Relief Breathing", "Setting Boundaries"]
+      }
+    }
+  },
+  "moodCheckFields": {
+    "entry": {
+      "id": { "type": "uuid", "primary": true },
+      "userId": { "type": "uuid", "required": true },
+      "date": { "type": "date", "required": true },
+      "overallMood": { "type": "select", "required": true, "label": "How was your day overall?", "options": ["Grateful", "Happy", "Content", "Neutral", "Anxious", "Stressed", "Sad", "Overwhelmed"] },
+      "energyLevel": { "type": "range", "min": 1, "max": 10, "label": "Energy Level" },
+      "stressLevel": { "type": "range", "min": 1, "max": 10, "label": "Stress Level" },
+      "sleepQuality": { "type": "select", "label": "Sleep Quality", "options": ["Excellent", "Good", "Fair", "Poor", "Terrible"] },
+      "gratitude": { "type": "textarea", "label": "What are you grateful for today?", "maxLength": 500 },
+      "challenges": { "type": "textarea", "label": "What challenges did you face?", "maxLength": 500 },
+      "selfCare": { "type": "array", "label": "Self-care activities", "options": ["Exercise", "Meditation", "Reading", "Music", "Nature", "Social time", "Hobbies", "Rest"] },
+      "suggestions": { "type": "array", "label": "Recommended actions", "readonly": true }
+    }
+  },
+  "adminFields": {
+    "psychologist": {
+      "id": { "type": "uuid", "primary": true },
+      "name": { "type": "text", "required": true, "label": "Full Name" },
+      "email": { "type": "email", "required": true, "label": "Professional Email" },
+      "license": { "type": "text", "required": true, "label": "License Number" },
+      "specialization": { "type": "array", "label": "Specializations", "maxItems": 5 },
+      "yearsExperience": { "type": "number", "label": "Years of Experience" },
+      "patients": { "type": "array", "label": "Assigned Patients" },
+      "isActive": { "type": "boolean", "default": true }
+    },
+    "patientSummary": {
+      "userId": { "type": "uuid", "required": true },
+      "name": { "type": "text", "label": "Patient Name", "readonly": true },
+      "lastSession": { "type": "datetime", "label": "Last Chat Session", "readonly": true },
+      "sessionCount": { "type": "number", "label": "Total Sessions", "readonly": true },
+      "journalEntries": { "type": "number", "label": "Journal Entries", "readonly": true },
+      "averageMood": { "type": "number", "label": "Average Mood Score", "readonly": true },
+      "riskLevel": { "type": "select", "label": "Risk Assessment", "options": ["Low", "Moderate", "High", "Critical"], "readonly": true },
+      "lastBreakdown": { "type": "datetime", "label": "Last Breakdown Entry", "readonly": true },
+      "notes": { "type": "textarea", "label": "Psychologist Notes", "maxLength": 2000 }
+    }
+  },
+  "confirmationDialogs": {
+    "deleteJournalEntry": {
+      "title": "Delete Journal Entry",
+      "description": "Are you sure you want to delete this journal entry? This action cannot be undone.",
+      "confirmText": "Delete Entry",
+      "cancelText": "Cancel"
+    },
+    "deleteBreakdownEntry": {
+      "title": "Delete Breakdown Entry", 
+      "description": "Are you sure you want to delete this breakdown entry? This action cannot be undone.",
+      "confirmText": "Delete Entry",
+      "cancelText": "Cancel"
+    },
+    "logout": {
+      "title": "Logout Confirmation",
+      "description": "Are you sure you want to logout? You'll need to login again to access your account.",
+      "confirmText": "Logout",
+      "cancelText": "Stay Logged In"
+    }
+  },
+  "uiConfig": {
+    "theme": {
+      "mode": "dark",
+      "primaryColor": "teal",
+      "accentColor": "purple",
+      "animations": {
+        "breathingDuration": "4s",
+        "transitionDuration": "300ms",
+        "hoverEffects": true,
+        "modalTransitions": "fade-scale"
+      }
+    },
+    "navigation": {
+      "showBottomNav": true,
+      "collapsibleSidebar": true,
+      "breadcrumbs": true
+    },
+    "features": {
+      "voiceToText": true,
+      "voiceRecording": true,
+      "audioPlayback": true,
+      "darkModeToggle": false,
+      "notifications": true,
+      "offlineMode": false,
+      "confirmationDialogs": true
+    }
+  },
+  "groundingTechniques": [
+    {
+      "id": "breathing_4_7_8",
+      "name": "4-7-8 Breathing",
+      "description": "Breathe in for 4, hold for 7, exhale for 8",
+      "duration": 120,
+      "type": "breathing"
+    },
+    {
+      "id": "box_breathing",
+      "name": "Box Breathing",
+      "description": "Breathe in 4, hold 4, out 4, hold 4",
+      "duration": 240,
+      "type": "breathing"
+    },
+    {
+      "id": "5_4_3_2_1",
+      "name": "5-4-3-2-1 Grounding",
+      "description": "Name 5 things you see, 4 you hear, 3 you touch, 2 you smell, 1 you taste",
+      "duration": 300,
+      "type": "sensory"
+    },
+    {
+      "id": "progressive_relaxation",
+      "name": "Progressive Muscle Relaxation",
+      "description": "Tense and relax muscle groups one by one",
+      "duration": 600,
+      "type": "physical"
+    }
+  ],
+  "affirmations": [
+    "I am safe in this moment",
+    "This feeling is temporary and will pass",
+    "I have overcome challenges before and I can do it again",
+    "I am worthy of love and compassion",
+    "I choose peace over anxiety",
+    "I am in control of my breathing and my body",
+    "I trust in my ability to handle whatever comes my way",
+    "I am grounded, centered, and calm"
+  ],
+  "testData": {
+    "testUser": {
+      "email": "test@gmail.com",
+      "password": "123456",
+      "name": "Test User",
+      "role": "User",
+      "id": "test-user-001"
+    },
+    "sampleJournalEntries": [
+      {
+        "title": "Gratitude",
+        "date": "2025-09-16",
+        "content": "Today I felt grateful for my supportive family.",
+        "mood": "excellent",
+        "tags": ["gratitude", "family", "reflection"]
+      },
+      {
+        "title": "Stressful Day", 
+        "date": "2025-09-17",
+        "content": "Workload was overwhelming, but I managed to complete everything.",
+        "mood": "difficult",
+        "tags": ["work", "stress", "accomplishment"]
+      },
+      {
+        "title": "Peaceful Evening",
+        "date": "2025-09-18", 
+        "content": "Had a wonderfully peaceful evening reading by the window.",
+        "mood": "good",
+        "tags": ["peace", "reading", "mindfulness"]
+      }
+    ],
+    "sampleBreakdownEntries": [
+      {
+        "scenario": "panic_attack",
+        "date": "2025-09-15",
+        "content": "Heart racing, couldn't focus for 10 minutes.",
+        "intensity": "high",
+        "voiceNote": "placeholder_audio_1.mp3",
+        "copingUsed": ["Breathing", "Voice Note"]
+      },
+      {
+        "scenario": "anxiety_spike",
+        "date": "2025-09-17", 
+        "content": "Felt anxious before my meeting, breathing exercises helped.",
+        "intensity": "moderate",
+        "voiceNote": "placeholder_audio_2.mp3", 
+        "copingUsed": ["Breathing", "Voice Note"]
+      },
+      {
+        "scenario": "overwhelming_stress",
+        "date": "2025-09-18",
+        "content": "Everything felt like too much today. Work deadlines and personal commitments.",
+        "intensity": "moderate",
+        "copingUsed": ["Grounding", "Writing"]
+      }
+    ],
+    "description": "Test data automatically loaded on first app initialization. Use test@gmail.com / 123456 to login and see sample data."
+  }
+}
