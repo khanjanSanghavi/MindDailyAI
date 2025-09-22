@@ -1,13 +1,26 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { ArrowLeft, User, Camera, Award, TrendingUp, Calendar, MessageCircle, BookOpen, Heart, Zap, Target, Star } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import {
+  ArrowLeft,
+  User,
+  Camera,
+  Award,
+  TrendingUp,
+  Calendar,
+  MessageCircle,
+  BookOpen,
+  Heart,
+  Zap,
+  Target,
+  Star,
+} from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 interface Achievement {
   id: string;
@@ -33,11 +46,11 @@ const ProfileInsights = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [userInfo, setUserInfo] = useState({
-    name: '',
-    email: '',
-    bio: '',
+    name: "",
+    email: "",
+    bio: "",
     dateJoined: new Date(),
-    avatar: ''
+    avatar: "",
   });
   const [stats, setStats] = useState<UserStats>({
     journalingStreak: 0,
@@ -45,42 +58,80 @@ const ProfileInsights = () => {
     averageMood: 0,
     lastActive: new Date(),
     totalJournalEntries: 0,
-    daysActive: 0
+    daysActive: 0,
   });
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [isEditing, setIsEditing] = useState(false);
 
   useEffect(() => {
-    // Load user data
-    const name = localStorage.getItem('userName') || '';
-    const email = localStorage.getItem('userEmail') || '';
-    setUserInfo(prev => ({ ...prev, name, email }));
+    const fetchProfile = async () => {
+      try {
+        const token = localStorage.getItem("accessToken");
+        if (!token) return;
 
-    // Calculate stats from stored data
-    calculateStats();
-    initializeAchievements();
+        const res = await fetch("http://127.0.0.1:8000/auth/profile", {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!res.ok) throw new Error("Failed to fetch profile");
+
+        const data = await res.json();
+        setUserInfo({
+          id: data.id,
+          name: data.name,
+          email: data.email,
+          role: data.role,
+          bio: data.bio || "No bio set yet", // placeholder until DB has bio
+          dateJoined: data.date_joined || new Date().toLocaleDateString(),
+          avatar: data.avatar || "", // placeholder
+        });
+      } catch (err) {
+        console.error("Profile fetch error:", err);
+      }
+    };
+
+    fetchProfile();
   }, []);
+
+  if (!userInfo) {
+    return (
+      <Card className="p-6 shadow-md">
+        <CardHeader>
+          <CardTitle>Loading Profile...</CardTitle>
+        </CardHeader>
+      </Card>
+    );
+  }
 
   const calculateStats = () => {
     // Get journal entries
-    const journalEntries = JSON.parse(localStorage.getItem('journalEntries') || '[]');
-    const sessions = Object.keys(localStorage).filter(key => key.startsWith('session_'));
-    
+    const journalEntries = JSON.parse(
+      localStorage.getItem("journalEntries") || "[]"
+    );
+    const sessions = Object.keys(localStorage).filter((key) =>
+      key.startsWith("session_")
+    );
+
     // Calculate journaling streak
     const sortedEntries = journalEntries
       .map((entry: any) => ({ ...entry, date: new Date(entry.date) }))
       .sort((a: any, b: any) => b.date.getTime() - a.date.getTime());
-    
+
     let streak = 0;
     let currentDate = new Date();
     currentDate.setHours(0, 0, 0, 0);
-    
+
     for (const entry of sortedEntries) {
       const entryDate = new Date(entry.date);
       entryDate.setHours(0, 0, 0, 0);
-      
-      if (entryDate.getTime() === currentDate.getTime() || 
-          entryDate.getTime() === currentDate.getTime() - 86400000) {
+
+      if (
+        entryDate.getTime() === currentDate.getTime() ||
+        entryDate.getTime() === currentDate.getTime() - 86400000
+      ) {
         streak++;
         currentDate = new Date(currentDate.getTime() - 86400000);
       } else {
@@ -94,73 +145,83 @@ const ProfileInsights = () => {
       averageMood: 7.2, // Mock data
       lastActive: new Date(),
       totalJournalEntries: journalEntries.length,
-      daysActive: Math.max(streak, journalEntries.length)
+      daysActive: Math.max(streak, journalEntries.length),
     });
   };
 
   const initializeAchievements = () => {
-    const journalEntries = JSON.parse(localStorage.getItem('journalEntries') || '[]');
-    const sessions = Object.keys(localStorage).filter(key => key.startsWith('session_'));
-    
+    const journalEntries = JSON.parse(
+      localStorage.getItem("journalEntries") || "[]"
+    );
+    const sessions = Object.keys(localStorage).filter((key) =>
+      key.startsWith("session_")
+    );
+
     const achievementsList: Achievement[] = [
       {
-        id: 'first_journal',
-        title: 'First Steps',
-        description: 'Write your first journal entry',
+        id: "first_journal",
+        title: "First Steps",
+        description: "Write your first journal entry",
         icon: BookOpen,
         unlocked: journalEntries.length >= 1,
-        unlockedAt: journalEntries.length >= 1 ? new Date(journalEntries[0]?.createdAt) : undefined
+        unlockedAt:
+          journalEntries.length >= 1
+            ? new Date(journalEntries[0]?.createdAt)
+            : undefined,
       },
       {
-        id: 'journal_streak_3',
-        title: 'Building Habits',
-        description: 'Maintain a 3-day journaling streak',
+        id: "journal_streak_3",
+        title: "Building Habits",
+        description: "Maintain a 3-day journaling streak",
         icon: Calendar,
         unlocked: stats.journalingStreak >= 3,
         progress: Math.min(stats.journalingStreak, 3),
-        target: 3
+        target: 3,
       },
       {
-        id: 'journal_streak_7',
-        title: 'Week Warrior',
-        description: 'Maintain a 7-day journaling streak',
+        id: "journal_streak_7",
+        title: "Week Warrior",
+        description: "Maintain a 7-day journaling streak",
         icon: Target,
         unlocked: stats.journalingStreak >= 7,
         progress: Math.min(stats.journalingStreak, 7),
-        target: 7
+        target: 7,
       },
       {
-        id: 'first_chat',
-        title: 'Breaking the Ice',
-        description: 'Complete your first chat session',
+        id: "first_chat",
+        title: "Breaking the Ice",
+        description: "Complete your first chat session",
         icon: MessageCircle,
-        unlocked: sessions.length >= 1
+        unlocked: sessions.length >= 1,
       },
       {
-        id: 'mindful_writer',
-        title: 'Mindful Writer',
-        description: 'Write 10 journal entries',
+        id: "mindful_writer",
+        title: "Mindful Writer",
+        description: "Write 10 journal entries",
         icon: BookOpen,
         unlocked: journalEntries.length >= 10,
         progress: Math.min(journalEntries.length, 10),
-        target: 10
+        target: 10,
       },
       {
-        id: 'wellness_champion',
-        title: 'Wellness Champion',
-        description: 'Use all three main features (Chat, Journal, Breakdown)',
+        id: "wellness_champion",
+        title: "Wellness Champion",
+        description: "Use all three main features (Chat, Journal, Breakdown)",
         icon: Award,
-        unlocked: journalEntries.length > 0 && sessions.length > 0 && !!localStorage.getItem('breakdownEntries'),
+        unlocked:
+          journalEntries.length > 0 &&
+          sessions.length > 0 &&
+          !!localStorage.getItem("breakdownEntries"),
       },
       {
-        id: 'consistency_master',
-        title: 'Consistency Master',
-        description: 'Stay active for 30 days',
+        id: "consistency_master",
+        title: "Consistency Master",
+        description: "Stay active for 30 days",
         icon: Star,
         unlocked: stats.daysActive >= 30,
         progress: Math.min(stats.daysActive, 30),
-        target: 30
-      }
+        target: 30,
+      },
     ];
 
     setAchievements(achievementsList);
@@ -182,7 +243,7 @@ const ProfileInsights = () => {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           name: userInfo.name,
@@ -198,7 +259,7 @@ const ProfileInsights = () => {
       const updatedUser = await response.json();
 
       // Update state and localStorage
-      setUserInfo(prev => ({
+      setUserInfo((prev) => ({
         ...prev,
         name: updatedUser.name,
         email: updatedUser.email,
@@ -214,7 +275,6 @@ const ProfileInsights = () => {
         description: "Your information has been saved successfully.",
       });
       setIsEditing(false);
-
     } catch (err: any) {
       console.error(err);
       toast({
@@ -225,10 +285,13 @@ const ProfileInsights = () => {
     }
   };
 
-
-  const unlockedAchievements = achievements.filter(a => a.unlocked);
-  const progressAchievements = achievements.filter(a => !a.unlocked && a.progress !== undefined);
-  const lockedAchievements = achievements.filter(a => !a.unlocked && a.progress === undefined);
+  const unlockedAchievements = achievements.filter((a) => a.unlocked);
+  const progressAchievements = achievements.filter(
+    (a) => !a.unlocked && a.progress !== undefined
+  );
+  const lockedAchievements = achievements.filter(
+    (a) => !a.unlocked && a.progress === undefined
+  );
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-card/50">
@@ -236,10 +299,10 @@ const ProfileInsights = () => {
       <header className="p-4 border-b border-border/50 bg-card/30 backdrop-blur-sm">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center space-x-4">
-            <Button 
-              variant="ghost" 
+            <Button
+              variant="ghost"
               size="sm"
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate("/dashboard")}
               className="text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
@@ -251,17 +314,19 @@ const ProfileInsights = () => {
               </div>
               <div>
                 <h1 className="text-lg font-semibold">Profile & Insights</h1>
-                <p className="text-xs text-muted-foreground">Your wellness journey</p>
+                <p className="text-xs text-muted-foreground">
+                  Your wellness journey
+                </p>
               </div>
             </div>
           </div>
-          
+
           <Button
             variant="outline"
             onClick={() => setIsEditing(!isEditing)}
             className="border-border/50 bg-transparent"
           >
-            {isEditing ? 'Cancel' : 'Edit Profile'}
+            {isEditing ? "Cancel" : "Edit Profile"}
           </Button>
         </div>
       </header>
@@ -279,7 +344,7 @@ const ProfileInsights = () => {
             <div className="flex items-center space-x-6">
               <div className="relative">
                 <div className="w-20 h-20 rounded-full bg-gradient-to-r from-primary to-accent flex items-center justify-center text-2xl font-bold text-white">
-                  {userInfo.name.charAt(0) || 'U'}
+                  {userInfo.name.charAt(0) || "U"}
                 </div>
                 {isEditing && (
                   <Button
@@ -291,19 +356,29 @@ const ProfileInsights = () => {
                   </Button>
                 )}
               </div>
-              
+
               <div className="flex-1 space-y-4">
                 {isEditing ? (
                   <>
                     <Input
                       value={userInfo.name}
-                      onChange={(e) => setUserInfo(prev => ({ ...prev, name: e.target.value }))}
+                      onChange={(e) =>
+                        setUserInfo((prev) => ({
+                          ...prev,
+                          name: e.target.value,
+                        }))
+                      }
                       placeholder="Full Name"
                       className="bg-input/30 border-border/50"
                     />
                     <Input
                       value={userInfo.email}
-                      onChange={(e) => setUserInfo(prev => ({ ...prev, email: e.target.value }))}
+                      onChange={(e) =>
+                        setUserInfo((prev) => ({
+                          ...prev,
+                          email: e.target.value,
+                        }))
+                      }
                       placeholder="Email Address"
                       type="email"
                       className="bg-input/30 border-border/50"
@@ -312,7 +387,9 @@ const ProfileInsights = () => {
                 ) : (
                   <>
                     <div>
-                      <h3 className="text-xl font-semibold">{userInfo.name || 'Your Name'}</h3>
+                      <h3 className="text-xl font-semibold">
+                        {userInfo.name || "Your Name"}
+                      </h3>
                       <p className="text-muted-foreground">{userInfo.email}</p>
                     </div>
                     <p className="text-sm text-muted-foreground">
@@ -327,7 +404,9 @@ const ProfileInsights = () => {
               <div className="space-y-4">
                 <Textarea
                   value={userInfo.bio}
-                  onChange={(e) => setUserInfo(prev => ({ ...prev, bio: e.target.value }))}
+                  onChange={(e) =>
+                    setUserInfo((prev) => ({ ...prev, bio: e.target.value }))
+                  }
                   placeholder="Tell us a bit about yourself and your wellness goals..."
                   className="bg-input/30 border-border/50 min-h-[100px]"
                 />
@@ -340,8 +419,10 @@ const ProfileInsights = () => {
                   </Button>
                 </div>
               </div>
-            ) : userInfo.bio && (
-              <p className="text-foreground/80 italic">{userInfo.bio}</p>
+            ) : (
+              userInfo.bio && (
+                <p className="text-foreground/80 italic">{userInfo.bio}</p>
+              )
             )}
           </CardContent>
         </Card>
@@ -357,19 +438,31 @@ const ProfileInsights = () => {
           <CardContent>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="text-center p-4 bg-card/50 rounded-lg">
-                <div className="text-2xl font-bold text-accent mb-1">{stats.journalingStreak}</div>
+                <div className="text-2xl font-bold text-accent mb-1">
+                  {stats.journalingStreak}
+                </div>
                 <div className="text-sm text-muted-foreground">Day Streak</div>
               </div>
               <div className="text-center p-4 bg-card/50 rounded-lg">
-                <div className="text-2xl font-bold text-primary mb-1">{stats.totalJournalEntries}</div>
-                <div className="text-sm text-muted-foreground">Journal Entries</div>
+                <div className="text-2xl font-bold text-primary mb-1">
+                  {stats.totalJournalEntries}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  Journal Entries
+                </div>
               </div>
               <div className="text-center p-4 bg-card/50 rounded-lg">
-                <div className="text-2xl font-bold text-therapeutic mb-1">{stats.totalSessions}</div>
-                <div className="text-sm text-muted-foreground">Chat Sessions</div>
+                <div className="text-2xl font-bold text-therapeutic mb-1">
+                  {stats.totalSessions}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  Chat Sessions
+                </div>
               </div>
               <div className="text-center p-4 bg-card/50 rounded-lg">
-                <div className="text-2xl font-bold text-wellness mb-1">{stats.averageMood.toFixed(1)}</div>
+                <div className="text-2xl font-bold text-wellness mb-1">
+                  {stats.averageMood.toFixed(1)}
+                </div>
                 <div className="text-sm text-muted-foreground">Avg Mood</div>
               </div>
             </div>
@@ -391,21 +484,31 @@ const ProfileInsights = () => {
             {/* Unlocked Achievements */}
             {unlockedAchievements.length > 0 && (
               <div className="space-y-3">
-                <h4 className="font-medium text-sm text-foreground">Unlocked</h4>
+                <h4 className="font-medium text-sm text-foreground">
+                  Unlocked
+                </h4>
                 <div className="grid gap-3">
                   {unlockedAchievements.map((achievement) => {
                     const IconComponent = achievement.icon;
                     return (
-                      <div key={achievement.id} className="flex items-center space-x-4 p-3 bg-accent/10 rounded-lg border border-accent/20 animate-fade-in">
+                      <div
+                        key={achievement.id}
+                        className="flex items-center space-x-4 p-3 bg-accent/10 rounded-lg border border-accent/20 animate-fade-in"
+                      >
                         <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
                           <IconComponent className="h-5 w-5 text-accent" />
                         </div>
                         <div className="flex-1">
-                          <h5 className="font-medium text-accent">{achievement.title}</h5>
-                          <p className="text-sm text-muted-foreground">{achievement.description}</p>
+                          <h5 className="font-medium text-accent">
+                            {achievement.title}
+                          </h5>
+                          <p className="text-sm text-muted-foreground">
+                            {achievement.description}
+                          </p>
                           {achievement.unlockedAt && (
                             <p className="text-xs text-accent/70 mt-1">
-                              Unlocked {achievement.unlockedAt.toLocaleDateString()}
+                              Unlocked{" "}
+                              {achievement.unlockedAt.toLocaleDateString()}
                             </p>
                           )}
                         </div>
@@ -420,19 +523,29 @@ const ProfileInsights = () => {
             {/* Progress Achievements */}
             {progressAchievements.length > 0 && (
               <div className="space-y-3">
-                <h4 className="font-medium text-sm text-foreground">In Progress</h4>
+                <h4 className="font-medium text-sm text-foreground">
+                  In Progress
+                </h4>
                 <div className="grid gap-3">
                   {progressAchievements.map((achievement) => {
                     const IconComponent = achievement.icon;
-                    const progressPercent = ((achievement.progress || 0) / (achievement.target || 1)) * 100;
+                    const progressPercent =
+                      ((achievement.progress || 0) /
+                        (achievement.target || 1)) *
+                      100;
                     return (
-                      <div key={achievement.id} className="flex items-center space-x-4 p-3 bg-card/50 rounded-lg border border-border/50">
+                      <div
+                        key={achievement.id}
+                        className="flex items-center space-x-4 p-3 bg-card/50 rounded-lg border border-border/50"
+                      >
                         <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center">
                           <IconComponent className="h-5 w-5 text-muted-foreground" />
                         </div>
                         <div className="flex-1">
                           <h5 className="font-medium">{achievement.title}</h5>
-                          <p className="text-sm text-muted-foreground">{achievement.description}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {achievement.description}
+                          </p>
                           <div className="mt-2 space-y-1">
                             <Progress value={progressPercent} className="h-2" />
                             <p className="text-xs text-muted-foreground">
@@ -450,18 +563,27 @@ const ProfileInsights = () => {
             {/* Locked Achievements */}
             {lockedAchievements.length > 0 && (
               <div className="space-y-3">
-                <h4 className="font-medium text-sm text-muted-foreground">Locked</h4>
+                <h4 className="font-medium text-sm text-muted-foreground">
+                  Locked
+                </h4>
                 <div className="grid gap-3">
                   {lockedAchievements.map((achievement) => {
                     const IconComponent = achievement.icon;
                     return (
-                      <div key={achievement.id} className="flex items-center space-x-4 p-3 bg-muted/20 rounded-lg border border-border/30 opacity-60">
+                      <div
+                        key={achievement.id}
+                        className="flex items-center space-x-4 p-3 bg-muted/20 rounded-lg border border-border/30 opacity-60"
+                      >
                         <div className="w-10 h-10 rounded-full bg-muted/50 flex items-center justify-center">
                           <IconComponent className="h-5 w-5 text-muted-foreground/60" />
                         </div>
                         <div className="flex-1">
-                          <h5 className="font-medium text-muted-foreground">{achievement.title}</h5>
-                          <p className="text-sm text-muted-foreground/80">{achievement.description}</p>
+                          <h5 className="font-medium text-muted-foreground">
+                            {achievement.title}
+                          </h5>
+                          <p className="text-sm text-muted-foreground/80">
+                            {achievement.description}
+                          </p>
                         </div>
                       </div>
                     );

@@ -1,20 +1,14 @@
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, EmailStr
 from passlib.context import CryptContext
-from jose import jwt
-from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 from models.dbModels import User
-from core.db import get_db   # <-- use your central db.py
-from core.oauth2 import CREATE_ACCESS_TOKEN
-# from models.dbModels import engine
+from core.db import get_db
+from core.oauth2 import CREATE_ACCESS_TOKEN, get_current_user  # ✅ import your oauth2 helpers
+
 # -------------------------------#
 # JWT + password hashing setup
 # -------------------------------#
-SECRET_KEY = "supersecretkey"  # ⚠️ load from .env in production
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60
-
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # -------------------------------#
@@ -34,10 +28,20 @@ class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
 
+class UserOut(BaseModel):   # ✅ response schema
+    id: int
+    name: str
+    email: EmailStr
+    role: str
+
+    class Config:
+        orm_mode = True
+
 # -------------------------------#
 # Router
 # -------------------------------#
 router = APIRouter(prefix="/auth", tags=["Auth"])
+
 # -------------------------------#
 # Signup
 # -------------------------------#
@@ -70,5 +74,21 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
     if not db_user or not pwd_context.verify(user.password, db_user.password):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     
-    token = CREATE_ACCESS_TOKEN({"user_id": db_user.id})  # <--- use your oauth function
+    token = CREATE_ACCESS_TOKEN({"user_id": db_user.id})
     return {"access_token": token, "token_type": "bearer"}
+
+# -------------------------------#
+# Get Current User (Profile)
+# -------------------------------#
+@router.get("/profile")
+def get_me(current_user: User = Depends(get_current_user)):
+    return {
+        "id": current_user.id,
+        "name": current_user.name,
+        "email": current_user.email,
+        "role": current_user.role,
+        "bio": getattr(current_user, "bio", None),
+        "date_joined": getattr(current_user, "date_joined", None),
+        "avatar": getattr(current_user, "avatar", None),
+    }
+
