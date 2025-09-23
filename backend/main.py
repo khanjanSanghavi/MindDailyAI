@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from api.chat import router as chat_router
 from api.users import router as users_router
+from api.journal import router as journal_router
 from api.session import router as session_router
 from models.dbModels import Base
 from core.db import engine, get_db
@@ -14,7 +15,7 @@ app = FastAPI(title="Mindful AI API", debug=True)
 origins = [
       "http://localhost:5173",
     "http://localhost:3000",
-    "http://localhost:8080",   # keep if using 8080
+    "http://localhost:8080",
     "http://192.168.29.239:8080",
     # You can add your deployed frontend URL here later, e.g. "https://myapp.com"
 ]
@@ -31,5 +32,5 @@ app.add_middleware(
 # ✅ Register your routers
 app.include_router(chat_router, prefix="/api")
 app.include_router(users_router)
+app.include_router(journal_router)
 app.include_router(session_router)
-
