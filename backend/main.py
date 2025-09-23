@@ -3,7 +3,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.chat import router as chat_router
 from api.users import router as users_router
 from api.session import router as session_router
+from models.dbModels import Base
+from core.db import engine, get_db
 
+# Create DB tables
+Base.metadata.create_all(bind=engine)
 app = FastAPI(title="Mindful AI API", debug=True)
 
 # ✅ Add CORS middleware
@@ -17,7 +21,8 @@ origins = [
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,      # Or ["*"] to allow all origins (not recommended for prod)
+      allow_origins=["*"],
+    #allow_origins=origins,      # Or ["*"] to allow all origins (not recommended for prod)
     allow_credentials=True,
     allow_methods=["*"],        # Important for OPTIONS
     allow_headers=["*"],
@@ -25,4 +30,6 @@ app.add_middleware(
 
 # ✅ Register your routers
 app.include_router(chat_router, prefix="/api")
-app.include_router(users_router, prefix="/api")
+app.include_router(users_router)
+app.include_router(session_router)
+

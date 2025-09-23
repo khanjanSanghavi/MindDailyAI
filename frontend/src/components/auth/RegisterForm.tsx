@@ -7,6 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Eye, EyeOff, UserCheck, Stethoscope } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import axios from "axios";
+
 
 const RegisterForm = () => {
   const navigate = useNavigate();
@@ -21,25 +23,37 @@ const RegisterForm = () => {
   });
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    
-    // Simulate registration
-    setTimeout(() => {
-      localStorage.setItem('userRole', formData.role);
-      localStorage.setItem('userName', formData.name);
-      localStorage.setItem('isAuthenticated', 'true');
-      
-      toast({
-        title: "Welcome to MindDaily!",
-        description: `Account created successfully. Welcome, ${formData.name}!`,
-      });
-      
-      navigate('/dashboard');
-      setLoading(false);
-    }, 1500);
-  };
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setLoading(true);
+
+  try {
+    await axios.post("http://localhost:8000/auth/signup", {
+      name: formData.name,
+      email: formData.email,
+      role: formData.role,
+      password: formData.password,
+    });
+
+    toast({
+      title: "Account created successfully",
+      description: `Welcome, ${formData.name}! Please login with your credentials.`,
+    });
+
+    // Redirect to login page after successful signup
+    navigate("/login");
+  } catch (err: any) {
+    toast({
+      title: "Registration failed",
+      description: err.response?.data?.detail || "Something went wrong",
+      variant: "destructive",
+    });
+  } finally {
+    setLoading(false);
+  }
+};
+
+
 
   const handleInputChange = (field: string, value: string | boolean) => {
     setFormData(prev => ({ ...prev, [field]: value }));
