@@ -1,8 +1,6 @@
 from typing import List
 from models.chatState import ChatState, Profile, PsychologistExchange, Memory
 from core.geminiCall import llm
-<<<<<<< HEAD
-=======
 from core.knowledge import get_random_snippet
 
 # ✅ Import prompts + guardrails
@@ -14,7 +12,6 @@ from llm.therapist_bank_loader import load_therapist_bank, sample_therapist_line
 # load therapist bank once at startup
 BANK = load_therapist_bank()
 
->>>>>>> 820e1b119a6a8ff197f57bb8b525993ed6ee666f
 
 # --------- helpers ---------
 def _append_exchange(state: ChatState, user: str, bot: str) -> List[PsychologistExchange]:
@@ -23,7 +20,6 @@ def _append_exchange(state: ChatState, user: str, bot: str) -> List[Psychologist
     state.psychologist_session = history
     return history
 
-<<<<<<< HEAD
 # --------- Nodes ---------
 def input_node(state: ChatState) -> ChatState:
     curr = state.currinput or ""
@@ -66,7 +62,6 @@ def safety_node(state: ChatState) -> ChatState:
             
         state.response = msg
         state.safety = msg
-=======
 def _format_history(history: List[PsychologistExchange], max_exchanges: int = 5) -> str:
     if not history:
         return "This is the beginning of our conversation."
@@ -126,12 +121,10 @@ Response:"""
         )
         state.response = crisis_reply
         state.safety = crisis_reply
->>>>>>> 820e1b119a6a8ff197f57bb8b525993ed6ee666f
         state.safe = False
         state.exit = True
     else:
         state.safe = True
-<<<<<<< HEAD
     
     return state    
     # unsafe = any(p in text for p in ["suicide", "kill myself", "end my life"])
@@ -164,7 +157,6 @@ def gather_required_information(state: ChatState) -> ChatState:
         missing_field = "sleep"
     elif not profile.stress:
         missing_field = "stress"
-=======
     return state
 
 
@@ -233,14 +225,11 @@ def gather_required_information(state: ChatState) -> ChatState:
         missing_field = "sleep hours"
     elif not profile.stress:
         missing_field = "stress level"
->>>>>>> 820e1b119a6a8ff197f57bb8b525993ed6ee666f
     elif not profile.gender:
         missing_field = "gender"
 
     if missing_field:
-<<<<<<< HEAD
         state.profile_prompt = f"Please provide your {missing_field}."
-=======
         gather_prompts = {
             "age": "To better support you, could you share your age?",
             "sleep hours": "Sleep affects wellbeing. How many hours do you usually get each night?",
@@ -248,22 +237,17 @@ def gather_required_information(state: ChatState) -> ChatState:
             "gender": "If you're comfortable, what’s your gender?"
         }
         state.profile_prompt = gather_prompts.get(missing_field)
->>>>>>> 820e1b119a6a8ff197f57bb8b525993ed6ee666f
         profile.known = False
         state.stage = "gather"
     else:
         profile.known = True
         state.stage = "psychologist"
         state.profile_prompt = None
-<<<<<<< HEAD
 
-=======
->>>>>>> 820e1b119a6a8ff197f57bb8b525993ed6ee666f
     state.profile = profile
     return state
 
 
-<<<<<<< HEAD
 
 def psychologist_node(state:ChatState)->ChatState:
     """ 
@@ -291,7 +275,6 @@ def psychologist_node(state:ChatState)->ChatState:
     
     return state
 
-=======
 def psychologist_node(state: ChatState) -> ChatState:
     """Enhanced therapeutic conversation with therapist-style phrasing"""
     snippet = get_random_snippet(query=state.currinput)
@@ -347,7 +330,6 @@ Respond in 3–5 sentences:
     return state
 
 
->>>>>>> 820e1b119a6a8ff197f57bb8b525993ed6ee666f
 def memory_node(state: ChatState) -> ChatState:
     mem = Memory(
         last_input=state.currinput,
@@ -357,11 +339,9 @@ def memory_node(state: ChatState) -> ChatState:
         exited=state.exit,
         profile=state.profile or Profile(known=False)
     )
-<<<<<<< HEAD
     state.memory = mem
     return state
 
-=======
     if mem.history_len > 10:
         summary_prompt = f"""Summarize this session in 2-3 bullet points:
 {_format_history(state.psychologist_session, max_exchanges=10)}"""
@@ -371,35 +351,29 @@ def memory_node(state: ChatState) -> ChatState:
     return state
 
 
->>>>>>> 820e1b119a6a8ff197f57bb8b525993ed6ee666f
 # --------- Pipeline ---------
 def run_pipeline(state: ChatState) -> ChatState:
     state = input_node(state)
     state = safety_node(state)
     if not state.safe:
-<<<<<<< HEAD
         state = memory_node(state)
         return state
 
     stage = state.stage or "start"
 
-=======
-        return memory_node(state)
+    return memory_node(state)
 
     stage = state.stage or "start"
->>>>>>> 820e1b119a6a8ff197f57bb8b525993ed6ee666f
     if stage == "start":
         state = sentiment_node(state)
         state = empathy_node(state)
         state = gather_required_information(state)
     elif stage == "gather":
-<<<<<<< HEAD
         state = gather_required_information(state)
     elif stage == "psychologist":
         state = psychologist_node(state)
 
     state = memory_node(state)
-=======
         state = parse_profile_info(state)
         state = gather_required_information(state)
     elif stage == "psychologist":
@@ -441,5 +415,4 @@ def parse_profile_info(state: ChatState) -> ChatState:
             profile.gender = 'non-binary'
 
     state.profile = profile
->>>>>>> 820e1b119a6a8ff197f57bb8b525993ed6ee666f
     return state
