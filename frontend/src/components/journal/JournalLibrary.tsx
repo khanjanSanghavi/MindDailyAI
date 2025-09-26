@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -30,16 +31,26 @@ import {
   Plus,
   Clock,
   Lock,
+  Share2,
+  FileJson,
+  FileText,
 } from "lucide-react";
-import { format, isSameDay } from "date-fns";
+import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 
-// ✅ API helpers for the new backend endpoints
+// 🚀 NEW IMPORTS FOR PDF GENERATION
+// Note: You must run 'npm install jspdf html2canvas'
+import jsPDF from "jspdf";
+// html2canvas is not strictly needed for the text-based PDF generation below,
+// but it's kept here if you want to use it for complex UI capture later.
+// import html2canvas from 'html2canvas';
+
+// ✅ API helpers
 const API_URL = "http://localhost:8000/api/journals";
 
 interface JournalEntry {
   id: number;
-  date: string; // Changed to string to match JSON serialization
+  date: string;
   title: string;
   content: string;
   mood: string | null;
@@ -87,7 +98,92 @@ const fetchStreak = async (token: string): Promise<number> => {
     throw new Error("Failed to fetch streak");
   }
   const data = await response.json();
-  return data;
+  // FIX: Extract the number from the object { streak: N }
+  return data.streak;
+};
+
+// 🌟 ROBUST PDF GENERATION HELPER FUNCTION
+const generateJournalPdf = async (entry: JournalEntry) => {
+  const doc = new jsPDF();
+  let y = 15; // Starting Y position
+
+  const filename = `${entry.title.replace(/\s/g, "_")}_${format(
+    new Date(entry.date),
+    "yyyyMMdd"
+  )}.pdf`;
+
+  // --- Header ---
+  doc.setFontSize(22);
+  doc.text(entry.title, 10, y);
+  y += 10;
+
+  // --- Metadata ---
+  doc.setFontSize(10);
+  doc.setTextColor(100);
+  const formattedDate = format(new Date(entry.date), "MMMM dd, yyyy");
+  doc.text(`Date: ${formattedDate}`, 10, y);
+  y += 5;
+  doc.text(`Mood: ${entry.mood || "Not Specified"}`, 10, y);
+  y += 5;
+  if (entry.tags && entry.tags.length > 0) {
+    doc.text(`Tags: ${entry.tags.join(", ")}`, 10, y);
+    y += 5;
+  }
+
+  // --- Separator ---
+  y += 5;
+  doc.line(10, y, 200, y);
+  y += 10;
+
+  // --- Content (Handles Multi-line and Auto-Paging) ---
+  doc.setFontSize(12);
+  doc.setTextColor(0);
+
+  // Split the content into lines that fit the page width (190 is a safe width)
+  const contentLines = doc.splitTextToSize(entry.content, 190);
+
+  // A standard page height in jspdf is 297mm. We'll use 280mm as max height.
+  const maxPageHeight = 280;
+
+  contentLines.forEach((line) => {
+    // Check if the current line would exceed the max height
+    if (y + 5 > maxPageHeight) {
+      doc.addPage(); // Add a new page
+      y = 15; // Reset Y position
+    }
+    doc.text(line, 10, y);
+    y += 7; // Increment line spacing
+  });
+
+  // Save the PDF
+  doc.save(filename);
+};
+
+// 🌟 MODIFIED API HELPER: Only handles JSON now.
+const shareJournal = async (
+  token: string,
+  journalId: number,
+  formatType: "json"
+): Promise<Blob> => {
+  // Only calls the backend for the summarized JSON report
+  const response = await fetch(
+    `${API_URL}/${journalId}/share?format=${formatType}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  if (!response.ok) {
+    // Check if the backend gave a specific error message
+    const errorText = await response.text();
+    throw new Error(
+      `Failed to generate ${formatType} file. Server response: ${errorText}`
+    );
+  }
+
+  return await response.blob();
 };
 
 const JournalLibrary = () => {
@@ -101,6 +197,7 @@ const JournalLibrary = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedEntry, setSelectedEntry] = useState<JournalEntry | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<JournalEntry | null>(null);
+  const [shareDialog, setShareDialog] = useState<JournalEntry | null>(null);
 
   useEffect(() => {
     if (!token) {
@@ -121,7 +218,10 @@ const JournalLibrary = () => {
         console.error("Failed to load data:", error);
         toast({
           title: "Error",
-          description: "Could not load journal entries or streak.",
+          description:
+            error instanceof Error
+              ? error.message
+              : "Could not load journal entries or streak.",
           variant: "destructive",
         });
       } finally {
@@ -142,7 +242,7 @@ const JournalLibrary = () => {
     try {
       await deleteJournal(token, entryToDelete.id);
       setEntries(entries.filter((entry) => entry.id !== entryToDelete.id));
-      setDeleteDialog(null); // Close the dialog
+      setDeleteDialog(null);
       toast({
         title: "Success",
         description: `Journal entry "${entryToDelete.title}" deleted.`,
@@ -152,6 +252,72 @@ const JournalLibrary = () => {
       toast({
         title: "Error",
         description: "Failed to delete journal entry.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // 🌟 MODIFIED HANDLER: Conditional logic for PDF vs. JSON
+  const handleShare = async (
+    entryToShare: JournalEntry,
+    formatType: "json" | "pdf"
+  ) => {
+    if (!token) return;
+
+    if (formatType === "pdf") {
+      // 🚀 CLIENT-SIDE GENERATION FOR PDF
+      try {
+        await generateJournalPdf(entryToShare);
+        setShareDialog(null);
+        toast({
+          title: "Success",
+          description: "Journal shared as PDF.",
+        });
+      } catch (error) {
+        console.error("Failed to generate PDF:", error);
+        // The error message for PDF is now more helpful if it fails
+        toast({
+          title: "PDF Generation Failed",
+          description: "There was an issue creating the PDF file.",
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+
+    // 🌐 BACKEND CALL FOR JSON (Summarized Report)
+    try {
+      const fileBlob = await shareJournal(token, entryToShare.id, "json");
+
+      // Create a URL for the blob and trigger download
+      const url = window.URL.createObjectURL(fileBlob);
+      const filename = `${entryToShare.title.replace(/\s/g, "_")}_${format(
+        new Date(entryToShare.date),
+        "yyyyMMdd"
+      )}.json`;
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+
+      setShareDialog(null);
+      toast({
+        title: "Success",
+        description: "Journal shared as JSON.",
+      });
+    } catch (error) {
+      console.error("Failed to share journal:", error);
+      const errorMessage =
+        error instanceof Error
+          ? error.message.split("Server response:")[0]
+          : "An unknown error occurred.";
+      toast({
+        title: "Error",
+        description: `Failed to share journal: ${errorMessage}`,
         variant: "destructive",
       });
     }
@@ -312,13 +478,25 @@ const JournalLibrary = () => {
               </div>
               <DialogFooter>
                 <div className="flex justify-between items-center w-full mt-4">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setShareDialog(selectedEntry);
+                      setSelectedEntry(null);
+                    }}
+                    className="text-primary hover:bg-primary/10"
+                  >
+                    <Share2 className="h-4 w-4 mr-2" />
+                    Share
+                  </Button>
+
                   {selectedEntry.is_locked ? (
                     <div className="flex items-center text-muted-foreground">
                       <Lock className="h-4 w-4 mr-2" />
                       <span>Entry is locked.</span>
                     </div>
                   ) : (
-                    <>
+                    <div className="space-x-2">
                       <Button
                         variant="ghost"
                         onClick={() => {
@@ -336,14 +514,14 @@ const JournalLibrary = () => {
                         variant="destructive"
                         onClick={() => {
                           setDeleteDialog(selectedEntry);
-                          setSelectedEntry(null); // Close the view dialog
+                          setSelectedEntry(null);
                         }}
-                        className="text-destructive hover:bg-destructive/10"
+                        className="text-destructive bg-destructive/10"
                       >
                         <Trash2 className="h-4 w-4 mr-2" />
                         Delete
                       </Button>
-                    </>
+                    </div>
                   )}
                 </div>
               </DialogFooter>
@@ -352,7 +530,71 @@ const JournalLibrary = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
+      {/* Share Format Selection Dialog */}
+      {/* 🌟 UPDATED: Share Format Selection Dialog with better design */}
+      <Dialog open={!!shareDialog} onOpenChange={() => setShareDialog(null)}>
+        <DialogContent className="bg-card border-border/50 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center text-xl font-bold">
+              <Share2 className="h-5 w-5 mr-3 text-primary" /> Share Journal
+              Entry
+            </DialogTitle>
+            <DialogDescription className="text-sm pt-2">
+              Select the desired output format for **{shareDialog?.title}**.
+              Choose the JSON report for professional analysis or the PDF for a
+              readable document.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            {/* Option 1: PDF Document */}
+            <div
+              className="group cursor-pointer rounded-lg border p-4 transition-all duration-200 hover:bg-muted/50 hover:border-primary"
+              onClick={() => shareDialog && handleShare(shareDialog, "pdf")}
+            >
+              <div className="flex items-center">
+                <FileText className="h-6 w-6 mr-4 text-red-500 group-hover:text-red-600" />
+                <div>
+                  <p className="font-semibold text-base flex items-center">
+                    PDF Document
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Full entry content, date, and metadata in a standard
+                    document format.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Option 2: Psychologist's JSON Report */}
+            <div
+              className="group cursor-pointer rounded-lg border p-4 transition-all duration-200 hover:bg-muted/50 hover:border-primary"
+              onClick={() => shareDialog && handleShare(shareDialog, "json")}
+            >
+              <div className="flex items-center">
+                <FileJson className="h-6 w-6 mr-4 text-yellow-500 group-hover:text-yellow-600" />
+                <div>
+                  <p className="font-semibold text-base flex items-center">
+                    Psychologist's JSON Report
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Structured summary (mood, keywords, snippet) for
+                    professional review.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="mt-4">
+            <Button variant="ghost" onClick={() => setShareDialog(null)}>
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog (Existing) */}
       <AlertDialog
         open={!!deleteDialog}
         onOpenChange={() => setDeleteDialog(null)}

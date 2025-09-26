@@ -44,7 +44,7 @@ import { useToast } from "@/hooks/use-toast";
  * - API_URL should match your FastAPI router prefix.
  * - JWT token is expected at localStorage["accessToken"] (adjust if you use a different key).
  */
-const API_URL = "http://localhost:8000/journals";
+const API_URL = "http://localhost:8000/api/journals";
 
 interface JournalEntry {
   id: number;
@@ -329,8 +329,20 @@ const JournalInterface = () => {
   };
 
   const handleBack = () => {
-    if (currentEntry) setIsEditing(false);
-    else navigate("/dashboard");
+    // Scenario 1: Currently in EDIT mode. We should switch to VIEW mode.
+    if (isEditing) {
+      setIsEditing(false);
+    }
+    // Scenario 2: Currently in VIEW mode (currentEntry exists, isEditing is false).
+    // We should navigate to the Journal Library.
+    else if (currentEntry) {
+      navigate("/dashboard"); // ✅ This is usually the expected destination.
+    }
+    // Scenario 3: Not viewing an entry (e.g., you came from the Library and clicked 'back').
+    // This is the true exit point.
+    else {
+      navigate("/dashboard"); // ✅ Navigate to the main dashboard/home page.
+    }
   };
 
   if (loading) {

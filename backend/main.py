@@ -32,5 +32,5 @@ app.add_middleware(
 # ✅ Register your routers
 app.include_router(chat_router, prefix="/api")
 app.include_router(users_router)
-app.include_router(journal_router)
+app.include_router(journal_router, prefix="/api")
 app.include_router(session_router)
