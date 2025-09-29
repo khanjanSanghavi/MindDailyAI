@@ -19,15 +19,15 @@ def chat_endpoint(req: ChatRequest,
 
     # 1️⃣ Ensure session exists (or create new one)
     if not req.session_id:
-        new_session = DBModels.Session(user_id=current_user.id)  # <-- use .id, not ["id"]
+        new_session = DBModels.UserSession(user_id=current_user.id)  # <-- use .id, not ["id"]
         db.add(new_session)
         db.commit()
         db.refresh(new_session)
         session_id = new_session.id
     else:
-        session = db.query(DBModels.Session).filter(
-            DBModels.Session.id == req.session_id,
-            DBModels.Session.user_id == current_user.id  # <-- use .id
+        session = db.query(DBModels.UserSession).filter(
+            DBModels.UserSession.id == req.session_id,
+            DBModels.UserSession.user_id == current_user.id  # <-- use .id
         ).first()
         if not session:
             raise HTTPException(status_code=404, detail="Session not found")
@@ -37,8 +37,8 @@ def chat_endpoint(req: ChatRequest,
     state = req.state or ChatState(
         currinput=req.input,
         input=req.input,
-        sentiment=0,
-        empathy="",
+        information_gathered=False,
+        general_information=None,
         response="",
         profile=Profile(known=False, age=0, gender="", sleep=0, stress=""),
         profile_prompt="",
@@ -47,13 +47,14 @@ def chat_endpoint(req: ChatRequest,
         psychologist_session=[],
         memory=None,
         exit=False,
-        stage="start"
+        stage="start",
+        severity="low"
     )
     state.currinput = req.input
     state.input = req.input
 
     # 3️⃣ Run pipeline to get assistant response
-    new_state = run_pipeline(state)
+    new_state = run_pipeline(state,db = db, user_id=current_user.id)
     resp = new_state.response or new_state.safety or "Thanks for your message."
 
     # 4️⃣ Save conversation (user + assistant)

@@ -119,7 +119,7 @@ const Dashboard = () => {
     },
     {
       id: "breakdown",
-      title: "Breakdown Box",
+      title: "Quick Rehab",
       description:
         "Express sudden emotions and get immediate grounding support",
       icon: Heart,

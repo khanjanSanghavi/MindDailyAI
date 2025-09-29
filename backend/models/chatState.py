@@ -1,3 +1,5 @@
+from unittest.mock import Base
+from numpy import require
 from pydantic import BaseModel
 from typing import List, Optional
 
@@ -21,11 +23,12 @@ class Memory(BaseModel):
     profile: Profile
     session_summary: Optional[str] = None 
 
+
 class ChatState(BaseModel):
     input: str
     currinput: str
-    sentiment: Optional[int] = None
-    empathy: Optional[str] = None
+    information_gathered: bool = False
+    general_information: Optional[str] = None
     response: Optional[str] = None
     profile: Optional[Profile] = None
     profile_prompt: Optional[str] = None
@@ -35,3 +38,5 @@ class ChatState(BaseModel):
     memory: Optional[Memory] = None
     exit: bool = False
     stage: Optional[str] = "start"
+    severity: Optional[str] = "low"  
+    user_data: Optional[dict] = None  # For caching user info (gathered_data, severity, etc)
