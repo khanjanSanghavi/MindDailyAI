@@ -1,4 +1,6 @@
 from typing import List
+from models.dbModels import User
+from numpy import info
 from models.chatState import ChatState, Profile, PsychologistExchange, Memory
 from core.geminiCall import llm
 from core.BARTMentalHealthCall import generate_response
@@ -76,44 +78,7 @@ Otherwise respond 'False'.
 
     return state
 
-def sentiment_node(state: ChatState) -> ChatState:
-    text = state.currinput or ""
-    sentiment_prompt = f"""
-Analyze this message sentiment:
-0 = Positive
-1 = Negative/Distressed
-2 = Neutral/Mixed
 
-Message: "{text}"
-Respond ONLY with a number.
-"""
-    response = llm.invoke(sentiment_prompt)
-    try:
-        state.sentiment = int(str(getattr(response, "content", response)).strip())
-    except:
-        state.sentiment = 2
-    return state
-
-def empathy_node(state: ChatState) -> ChatState:
-    """Contextual empathetic response (therapist-bank first, fallback to LLM)"""
-    if state.empathy:
-        return state
-
-    # Fallback → LLM
-    text = state.currinput or ""
-    mood = ["positive", "distressed", "neutral"][state.sentiment or 2]
-    empathy_prompt = f"""
-You are a warm therapist. The person said: "{text}"
-Mood: {mood}
-
-Respond in 1–2 sentences:
-- Reflect naturally
-- Avoid clichés
-- Open gentle space for more sharing
-"""
-    response = llm.invoke(empathy_prompt)
-    state.empathy = str(getattr(response, "content", response))
-    return state
 
 def parse_profile_info(state: ChatState) -> ChatState:
     """Extract profile info (age, sleep, stress, gender)"""
@@ -152,36 +117,41 @@ def parse_profile_info(state: ChatState) -> ChatState:
     state.profile = profile
     return state
 
-def gather_required_information(state: ChatState) -> ChatState:
+def gather_required_information(state: ChatState,db_session=None, user_id=None) -> ChatState:
     """Check missing fields and prompt accordingly"""
-    profile = state.profile or Profile(known=False)
-    missing_field = None
-
-    if profile.age is None or profile.age == 0:
-        missing_field = "age"
-    elif profile.sleep is None or profile.sleep == 0:
-        missing_field = "sleep hours"
-    elif not profile.stress:
-        missing_field = "stress level"
-    elif not profile.gender:
-        missing_field = "gender"
-
-    if missing_field:
-        gather_prompts = {
-            "age": "Could you share your age?",
-            "sleep hours": "How many hours do you usually sleep per night?",
-            "stress level": "Would you describe your stress as low, moderate, or high?",
-            "gender": "If you're comfortable, what’s your gender?"
-        }
-        state.profile_prompt = gather_prompts[missing_field]
-        profile.known = False
-        state.stage = "gather"
-    else:
-        profile.known = True
+    if state.information_gathered:
         state.stage = "psychologist"
-        state.profile_prompt = None
-
-    state.profile = profile
+        return state
+    prompt = f""" You are a requirements gathering assistant for a mental health chatbot.
+            You need to collect the following information from the user:
+            - His problem - brief description of what they are facing
+            - Age
+            - Sleep
+            - Stress level (low, moderate, high)
+            - Gender (male, female, non-binary)
+            Here is what you know so far about the user:
+            Age: {state.profile.age if state.profile and state.profile.age else 'unknown'}
+            Sleep: {state.profile.sleep if state.profile and state.profile.sleep else 'unknown'}
+            Stress: {state.profile.stress if state.profile and state.profile.stress else 'unknown'}
+            Gender: {state.profile.gender if state.profile and state.profile.gender else 'unknown'}
+            Based on the user's latest input: "{state.currinput}", ask a single, concise question to obtain the most critical missing information.
+            If all information is gathered, respond with "All information gathered. and a brief summary of what you know so far about the user."
+            """
+    response = llm.invoke(prompt)
+    response_str = str(getattr(response, "content", response)).strip() 
+    if "all information gathered" in response_str.lower():
+        state.information_gathered = True
+        state.stage = "psychologist"
+        state.response = "Thank you for sharing. Let's continue our conversation."
+        state.general_information = response_str
+        if db_session and user_id:
+            user = db_session.query(User).filter(User.id == user_id).first()
+            if user:
+                user.gathered_data = response_str
+                db_session.commit() 
+    else:
+        state.response = response_str
+        state.stage = "gather"
     return state
 
 def psychologist_node(state: ChatState) -> ChatState:
@@ -194,6 +164,48 @@ def psychologist_node(state: ChatState) -> ChatState:
     state.response = response_str
     _append_exchange(state, state.currinput, response_str)
     return state
+
+def isRequiredPsychologistAssistance(state:ChatState)->ChatState:
+    """Determine if the user requires psychologist assistance based on their input."""
+    prompt = f""" You are a isRequiredPsychologistAssistance node in a mental health chatbot system.
+        you need to determine if the user requires psychologist assistance based on their input.
+        your output should be in "Low" or "Moderate" or  "High"
+        Don't consider small issues like stress from work, minor anxiety, or occasional sadness as high severity.
+        Consider factors like persistent depression, suicidal thoughts, severe anxiety, or any mention of self-harm as high severity.
+        Consider moderate issues like ongoing stress, mild to moderate anxiety, or situational depression as moderate severity.
+        Consider low severity for general well-being checks, minor stress, or if the user indicates they are coping well.
+        here is the whole conversation so far between the user and the chatbot:
+        {state.memory.history if state.memory else 'No conversation history available.'}
+        Based on the user's latest input: "{state.currinput}", determine the severity level.
+        remember to respond with only "Low" or "Moderate" or  "High".
+        """
+    response = llm.invoke(prompt)
+    response_str = str(getattr(response, "content", response)).strip()
+    # Determine new severity
+    new_severity = None
+    if response_str not in ["Low", "Moderate", "High"]:
+        new_severity = "low"
+    elif "high" in response_str.lower():
+        new_severity = "high"
+    elif "moderate" in response_str.lower():
+        new_severity = "moderate"
+    elif "low" in response_str.lower():
+        new_severity = "low"
+    # Compare with cached DB value and update if changed
+    if new_severity and state.severity != new_severity:
+        state.severity = new_severity
+        # Update DB if user_data is available and db_session/user_id are attached to state
+        db_session = getattr(state, 'db_session', None)
+        user_id = getattr(state, 'user_id', None)
+        if db_session and user_id:
+            user = db_session.query(User).filter(User.id == user_id).first()
+            if user and user.severity != new_severity:
+                user.severity = new_severity
+                db_session.commit()
+                if state.user_data is not None:
+                    state.user_data["severity"] = new_severity
+    return state
+    
 
 def memory_node(state: ChatState) -> ChatState:
     """Update memory and optionally summarize long sessions"""
@@ -217,7 +229,7 @@ def memory_node(state: ChatState) -> ChatState:
 
 
 # --------- Pipeline ---------
-def run_pipeline(state: ChatState) -> ChatState:
+def run_pipeline(state: ChatState, db=None, user_id=None) -> ChatState:
     state = input_node(state)
     state = safety_node(state)
     if not state.safe:
@@ -225,15 +237,49 @@ def run_pipeline(state: ChatState) -> ChatState:
 
     state = parse_profile_info(state)
 
-    stage = state.stage or "start"
-    if stage == "start":
-        state = sentiment_node(state)
-        state = empathy_node(state)
-        state = gather_required_information(state)
-    elif stage == "gather":
-        state = gather_required_information(state)
-    elif stage == "psychologist":
-        state = sentiment_node(state)
+    # --- Cache user info at the start of the pipeline ---
+    if db is not None and user_id is not None and state.user_data is None:
+        user = db.query(User).filter(User.id == user_id).first()
+        if user:
+            state.user_data = {
+                "gathered_data": user.gathered_data,
+                "severity": user.severity
+            }
+        else:
+            state.user_data = {"gathered_data": None, "severity": None}
+
+    # Use cached user_data for info_gathered
+    info_gathered = False
+    if state.user_data is not None and state.user_data.get("gathered_data") and state.user_data.get("gathered_data") != {}:
+        info_gathered = True
+
+    if not info_gathered:
+        state = gather_required_information(state, db_session=db, user_id=user_id)
+        # If info is gathered in this step, update cached user_data
+        if state.information_gathered:
+            info_gathered = True
+            if state.user_data is not None:
+                # Fetch latest from DB to update cache
+                user = db.query(User).filter(User.id == user_id).first() if db and user_id else None
+                if user:
+                    state.user_data["gathered_data"] = user.gathered_data
+
+    if info_gathered:
         state = psychologist_node(state)
 
+    # Always run severity assessment after psychologist node
+    state = isRequiredPsychologistAssistance(state)
+
+    # Persist severity to DB only if changed
+    if db and user_id and hasattr(state, "severity"):
+        cached_severity = state.user_data.get("severity") if state.user_data is not None else None
+        if state.severity and state.severity != cached_severity:
+            user = db.query(User).filter(User.id == user_id).first()
+            if user:
+                user.severity = state.severity
+                db.commit()
+                if state.user_data is not None:
+                    state.user_data["severity"] = state.severity
+
+    # Always update memory at the end
     return memory_node(state)

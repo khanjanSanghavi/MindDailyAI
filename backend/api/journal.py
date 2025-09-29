@@ -16,6 +16,8 @@ import io
 import time # Used for generating unique filenames
 
 
+#TODO- priyank - this should go in models/journal.py
+
 # -------------------------------#
 # Pydantic models
 # -------------------------------#
@@ -43,7 +45,7 @@ class JournalOut(JournalBase):
     created_at: datetime
     updated_at: datetime
     class Config:
-        orm_mode = True
+        form_attributes = True
 
 # -------------------------------#
 # Router
@@ -268,7 +270,6 @@ def summarize_journal_for_psychologist(entry: Journal) -> Dict[str, Any]:
 @router.get("/{journal_id}/share")
 async def share_journal_entry(
     journal_id: int,
-    # ❌ REMOVED: format: str = Query(..., description="..."),
     format: str = Query(..., description="Desired output format: 'json' (summarized for psychologist) or 'pdf' (full entry)"), # Kept for API contract
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)

@@ -1,6 +1,8 @@
+from requests import session
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 from sqlalchemy import (
     Column,
     Integer,
@@ -31,7 +33,7 @@ class User(Base):
     role = Column(String, nullable=False)
     gathered_data = Column(JSON, default={})
     password = Column(String, nullable=False)
-
+    severity = Column(String, nullable=True, default="low",server_default=text("'low'"))  # e.g., "low", "moderate", "high"
     # relationships
     sessions = relationship("UserSession", back_populates="user", cascade="all, delete-orphan")
     conversations = relationship("Conversation", back_populates="user", cascade="all, delete-orphan")
@@ -45,17 +47,17 @@ class UserSession(Base):
     user = relationship("User", back_populates="sessions")
     start_time = Column(DateTime, default=func.now())
     end_time = Column(DateTime)
-    conversation_type = Column(String, nullable=False)
 
 
 class Conversation(Base):
     __tablename__ = "conversations"
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
-    user = relationship("User", back_populates="conversations")
-    messages = Column(JSON, default=[])
-    created_at = Column(DateTime, default=func.now())
-    updated_at = Column(DateTime, onupdate=func.now())
+    session_id = Column(Integer, ForeignKey("sessions.id", ondelete="CASCADE"))
+    role = Column(String)  # "user" or "assistant"
+    message = Column(JSON, default=[])
+    
+    user = relationship("User", back_populates="conversations")  # <-- Add this line
 
 
 # ---------------------------
@@ -85,6 +87,8 @@ class Journal(Base):
     # relationship
     user = relationship("User", back_populates="journals")
 
+
+#TODO- priyank - this should go in a separate file
 # -------------------------------#
 # Convenience utils (kept)
 # -------------------------------#
