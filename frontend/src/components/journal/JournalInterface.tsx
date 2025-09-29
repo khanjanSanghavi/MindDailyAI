@@ -44,7 +44,7 @@ import { useToast } from "@/hooks/use-toast";
  * - API_URL should match your FastAPI router prefix.
  * - JWT token is expected at localStorage["accessToken"] (adjust if you use a different key).
  */
-const API_URL = "http://localhost:8000/api/journals";
+const API_URL = "http://localhost:8000/api/journals/";
 
 interface JournalEntry {
   id: number;
@@ -110,7 +110,7 @@ const updateJournal = async (
   entryId: number,
   entry: Partial<JournalEntry>
 ) => {
-  const res = await fetch(`${API_URL}/${entryId}`, {
+  const res = await fetch(`${API_URL}${entryId}`, {
     method: "PUT",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -127,7 +127,7 @@ const updateJournal = async (
 };
 
 const fetchStreak = async (token: string): Promise<number> => {
-  const res = await fetch(`${API_URL}/streak`, {
+  const res = await fetch(`${API_URL}streak`, {
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",

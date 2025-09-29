@@ -31,6 +31,8 @@ const handleSubmit = async (e: React.FormEvent) => {
 
     // Save JWT token in localStorage
     localStorage.setItem("accessToken", res.data.access_token);
+    console.log(res);
+    localStorage.setItem("userId", res.data.user_id);
 
     toast({
       title: "Welcome back!",

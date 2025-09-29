@@ -46,7 +46,7 @@ import jsPDF from "jspdf";
 // import html2canvas from 'html2canvas';
 
 // ✅ API helpers
-const API_URL = "http://localhost:8000/api/journals";
+const API_URL = "http://localhost:8000/api/journals/";
 
 interface JournalEntry {
   id: number;
@@ -75,7 +75,7 @@ const fetchJournals = async (token: string): Promise<JournalEntry[]> => {
 };
 
 const deleteJournal = async (token: string, journalId: number) => {
-  const response = await fetch(`${API_URL}/${journalId}`, {
+  const response = await fetch(`${API_URL}${journalId}`, {
     method: "DELETE",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -88,7 +88,7 @@ const deleteJournal = async (token: string, journalId: number) => {
 };
 
 const fetchStreak = async (token: string): Promise<number> => {
-  const response = await fetch(`${API_URL}/streak`, {
+  const response = await fetch(`${API_URL}streak`, {
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",

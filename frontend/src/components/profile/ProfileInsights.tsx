@@ -69,7 +69,7 @@ const ProfileInsights = () => {
         const token = localStorage.getItem("accessToken");
         if (!token) return;
 
-        const res = await fetch("http://127.0.0.1:8000/auth/profile", {
+        const res = await fetch(`http://127.0.0.1:8000/users/${localStorage.getItem("userId")}`, {
           method: "GET",
           headers: {
             Authorization: `Bearer ${token}`,

@@ -1,5 +1,6 @@
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import relationship, Session
+from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Session
 from sqlalchemy import (
     Column,
     Integer,
@@ -32,12 +33,12 @@ class User(Base):
     password = Column(String, nullable=False)
 
     # relationships
-    sessions = relationship("Session", back_populates="user", cascade="all, delete-orphan")
+    sessions = relationship("UserSession", back_populates="user", cascade="all, delete-orphan")
     conversations = relationship("Conversation", back_populates="user", cascade="all, delete-orphan")
     journals = relationship("Journal", back_populates="user", cascade="all, delete-orphan")
 
 
-class Session(Base):
+class UserSession(Base):
     __tablename__ = "sessions"
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))

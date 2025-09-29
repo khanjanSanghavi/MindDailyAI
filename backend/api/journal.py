@@ -62,7 +62,17 @@ def get_journal_streak(
     Computes and returns the user's current journaling streak.
     Requires authentication via Bearer token.
     """
-    s = compute_journaling_streak(db, current_user.id)
+    # Ensure we pass the correct types (Session and int)
+    # Access the actual value of id if it's a SQLAlchemy Column
+    # Extract the actual value from SQLAlchemy InstrumentedAttribute if needed
+    # Try to get a plain int for user_id, avoiding SQLAlchemy Column objects
+    user_id = current_user.id
+    # If user_id is a SQLAlchemy Column, get the value from __dict__
+    if not isinstance(user_id, int):
+        user_id = getattr(current_user, '__dict__', {}).get('id', None)
+    if not isinstance(user_id, int):
+        raise HTTPException(status_code=500, detail="Invalid user id")
+    s = compute_journaling_streak(db, user_id)
     return {"streak": int(s or 0)}
 
 # -------------------------------#
@@ -167,7 +177,9 @@ def update_journal_entry(
     for key, value in update_data.items():
         setattr(journal_entry, key, value)
     
-    journal_entry.updated_at = datetime.now()
+    # Use setattr to avoid assigning to the Column object
+    if hasattr(journal_entry, '__dict__') and 'updated_at' in journal_entry.__dict__:
+        setattr(journal_entry, 'updated_at', datetime.utcnow())
     db.commit()
     db.refresh(journal_entry)
     return journal_entry
@@ -228,14 +240,26 @@ def summarize_journal_for_psychologist(entry: Journal) -> Dict[str, Any]:
         f"User-Reported Mood: {entry.mood or 'Not specified'}."
     )
     
+    # Access actual values from SQLAlchemy instance
+    # Access actual values from SQLAlchemy instance, not Column objects
+    tags = getattr(entry, 'tags', [])
+    if tags is None:
+        tags = []
+    content = getattr(entry, 'content', "")
+    if content is None:
+        content = ""
+    # Ensure content is a string before slicing
+    if not isinstance(content, str):
+        content = str(content)
+    content_snippet = content[:200] + "..." if len(content) > 200 else content
     data = {
         "report_type": "Psychologist Journal Summary Report",
         "entry_id": entry.id,
-        "date_of_entry": entry.date.isoformat(),
+        "date_of_entry": entry.date.isoformat() if hasattr(entry.date, 'isoformat') else str(entry.date),
         "user_reported_mood": entry.mood,
         "summary": summary,
-        "keywords_extracted": entry.tags if entry.tags else [],
-        "content_snippet": entry.content[:200] + "..." if len(entry.content) > 200 else entry.content,
+        "keywords_extracted": tags,
+        "content_snippet": content_snippet,
         "note": "This structured data is intended for professional use to quickly assess the user's mental state and content themes."
     }
     return data

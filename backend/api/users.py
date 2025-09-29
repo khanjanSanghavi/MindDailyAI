@@ -54,7 +54,8 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     
     token = CREATE_ACCESS_TOKEN({"user_id": db_user.id})
-    return {"access_token": token, "token_type": "bearer"}
+    print(db_user.id)
+    return {"user_id": db_user.id, "access_token": token, "token_type": "bearer"}
 
 
 
