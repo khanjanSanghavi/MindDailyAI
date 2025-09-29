@@ -12,7 +12,7 @@ graph = build_graph()
 
 
 # ----- endpoint -----
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse, tags=["Chat"])
 def chat_endpoint(req: ChatRequest, 
                   db: Session = Depends(get_db), 
                   current_user: DBModels.User = Depends(get_current_user)):
@@ -58,13 +58,13 @@ def chat_endpoint(req: ChatRequest,
 
     # 4️⃣ Save conversation (user + assistant)
     user_msg = DBModels.Conversation(
-        user_id=current_user["id"],
+        user_id=current_user.id,
         session_id=session_id,
         role="user",
         message=req.input,
     )
     bot_msg = DBModels.Conversation(
-        user_id=current_user["id"],
+        user_id=current_user.id,
         session_id=session_id,
         role="assistant",
         message=resp,

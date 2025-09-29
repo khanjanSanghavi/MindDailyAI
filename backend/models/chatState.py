@@ -19,6 +19,7 @@ class Memory(BaseModel):
     history_len: int = 0
     exited: bool = False
     profile: Profile
+    session_summary: Optional[str] = None 
 
 class ChatState(BaseModel):
     input: str

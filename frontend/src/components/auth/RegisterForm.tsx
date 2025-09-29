@@ -28,7 +28,7 @@ const handleSubmit = async (e: React.FormEvent) => {
   setLoading(true);
 
   try {
-    await axios.post("http://localhost:8000/auth/signup", {
+    await axios.post("http://localhost:8000/users/signup", {
       name: formData.name,
       email: formData.email,
       role: formData.role,

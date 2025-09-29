@@ -6,7 +6,7 @@ from models.sessionModels import session
 from datetime import datetime,timezone
 from core.oauth2 import get_current_user
 
-router = APIRouter()
+router = APIRouter(tags=["Sessions"])
 
 @router.get("/sessions")
 def getAllSessions(db:Session = Depends(get_db),current_user: dict = Depends(get_current_user)):
