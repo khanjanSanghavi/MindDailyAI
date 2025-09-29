@@ -12,14 +12,14 @@ graph = build_graph()
 
 
 # ----- endpoint -----
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse, tags=["Chat"])
 def chat_endpoint(req: ChatRequest, 
                   db: Session = Depends(get_db), 
-                  current_user: dict = Depends(get_current_user)):
+                  current_user: DBModels.User = Depends(get_current_user)):
 
     # 1️⃣ Ensure session exists (or create new one)
     if not req.session_id:
-        new_session = DBModels.Session(user_id=current_user["id"])
+        new_session = DBModels.Session(user_id=current_user.id)  # <-- use .id, not ["id"]
         db.add(new_session)
         db.commit()
         db.refresh(new_session)
@@ -27,7 +27,7 @@ def chat_endpoint(req: ChatRequest,
     else:
         session = db.query(DBModels.Session).filter(
             DBModels.Session.id == req.session_id,
-            DBModels.Session.user_id == current_user["id"]
+            DBModels.Session.user_id == current_user.id  # <-- use .id
         ).first()
         if not session:
             raise HTTPException(status_code=404, detail="Session not found")
@@ -58,13 +58,13 @@ def chat_endpoint(req: ChatRequest,
 
     # 4️⃣ Save conversation (user + assistant)
     user_msg = DBModels.Conversation(
-        user_id=current_user["id"],
+        user_id=current_user.id,
         session_id=session_id,
         role="user",
         message=req.input,
     )
     bot_msg = DBModels.Conversation(
-        user_id=current_user["id"],
+        user_id=current_user.id,
         session_id=session_id,
         role="assistant",
         message=resp,

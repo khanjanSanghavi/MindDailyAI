@@ -1,44 +1,108 @@
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
-from sqlalchemy import Column,Integer,String,JSON,ForeignKey,DateTime,Text
-from datetime import datetime,timezone
+from sqlalchemy.orm import Session
+from sqlalchemy import (
+    Column,
+    Integer,
+    String,
+    JSON,
+    ForeignKey,
+    DateTime,
+    Text,
+    Date,
+    Boolean,
+    UniqueConstraint,
+    func,
+)
+from datetime import datetime, timezone, timedelta
+from typing import List, Optional, Dict, Any
 
-base = declarative_base()
+Base = declarative_base()
 
-class User(base):
+# ---------------------------
+# Existing models (kept)
+# ---------------------------
+class User(Base):
     __tablename__ = "users"
-    id = Column(Integer,primary_key = True,index = True)
-    name = Column(String)
-    email = Column(String)
-    gathered_data= Column(JSON)
-    password = Column(String)
-    
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, unique=True, index=True, nullable=False)
+    name = Column(String, nullable=False)
+    email = Column(String, unique=True, index=True, nullable=False)
+    role = Column(String, nullable=False)
+    gathered_data = Column(JSON, default={})
+    password = Column(String, nullable=False)
+
     # relationships
-    sessions  = relationship("Session", back_populates="user", cascade="all, delete-orphan")
+    sessions = relationship("UserSession", back_populates="user", cascade="all, delete-orphan")
     conversations = relationship("Conversation", back_populates="user", cascade="all, delete-orphan")
+    journals = relationship("Journal", back_populates="user", cascade="all, delete-orphan")
 
-    
-# TODO : change default for the end_time it can't be default is should be updated after that 
-class Session(base):
+
+class UserSession(Base):
     __tablename__ = "sessions"
-    id = Column(Integer,primary_key=True,index=True)
-    user_id = Column(Integer, ForeignKey("users.id" ,ondelete="CASCADE"),nullable=False) 
-    start_time= Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    end_time = Column(DateTime,default=lambda: datetime.now(timezone.utc))
-    
-    # relationships
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
     user = relationship("User", back_populates="sessions")
-    conversations = relationship("Conversation", back_populates="session")
-    
+    start_time = Column(DateTime, default=func.now())
+    end_time = Column(DateTime)
+    conversation_type = Column(String, nullable=False)
 
-class Conversation(base):
+
+class Conversation(Base):
     __tablename__ = "conversations"
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"),nullable=False)
-    session_id = Column(Integer, ForeignKey("sessions.id"),nullable=False)
-    role = Column(String, nullable=False)
-    message = Column(Text, nullable=False)
-    
-    # relationships
-    user = relationship("User",back_populates="conversations")
-    session = relationship("Session", back_populates="conversations")
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
+    user = relationship("User", back_populates="conversations")
+    messages = Column(JSON, default=[])
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, onupdate=func.now())
+
+
+# ---------------------------
+# New Journaling models
+# ---------------------------
+class Journal(Base):
+    """
+    Journal Entry model for storing user's daily reflections.
+    Each entry is uniquely identified by date and user.
+    """
+    __tablename__ = "journals"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    date = Column(Date, nullable=False)
+    title = Column(String, nullable=False)
+    content = Column(Text, nullable=False)
+    mood = Column(String, nullable=True)
+    tags = Column(JSON, nullable=True)
+    is_locked = Column(Boolean, default=False)      
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+    # Ensure a user can only have one journal entry per day
+    __table_args__ = (UniqueConstraint("user_id", "date"),)
+
+    # relationship
+    user = relationship("User", back_populates="journals")
+
+# -------------------------------#
+# Convenience utils (kept)
+# -------------------------------#
+def compute_journaling_streak(db: Session, user_id: int) -> int:
+    """
+    Computes a simple streak: consecutive days including today that have an entry.
+    This is a DB-driven implementation but minimal — for larger datasets consider optimizing.
+    """
+    today = datetime.now(timezone.utc).date()
+    # fetch dates for user's journals ordered desc
+    rows = db.query(Journal.date).filter(Journal.user_id == user_id).order_by(Journal.date.desc()).all()
+    dates = [r[0] for r in rows]
+    streak = 0
+    current = today
+    for d in dates:
+        if d == current:
+            streak += 1
+            current = current - timedelta(days=1)
+        elif d < current:
+            break  # Gap in the streak
+    return int(streak)

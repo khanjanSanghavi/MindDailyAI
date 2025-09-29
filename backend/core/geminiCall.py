@@ -11,7 +11,7 @@ else:
     print("GOOGLE_API_KEY is set.")
 
     llm = ChatGoogleGenerativeAI(
-        model="gemini-1.5-flash",
+        model="models/gemini-2.5-flash",
     
     )
 

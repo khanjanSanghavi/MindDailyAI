@@ -1,97 +1,179 @@
 from typing import List
 from models.chatState import ChatState, Profile, PsychologistExchange, Memory
 from core.geminiCall import llm
+from core.BARTMentalHealthCall import generate_response
+from core.knowledge import get_random_snippet
+from prompts import apply_guardrails
+import re
 
-# --------- helpers ---------
+# Load therapist bank once
+
+# --------- Helpers ---------
 def _append_exchange(state: ChatState, user: str, bot: str) -> List[PsychologistExchange]:
     history = state.psychologist_session or []
     history.append(PsychologistExchange(user=user, bot=bot))
     state.psychologist_session = history
     return history
 
+def _format_history(history: List[PsychologistExchange], max_exchanges: int = 5) -> str:
+    if not history:
+        return "This is the beginning of our conversation."
+    recent = history[-max_exchanges:]
+    formatted = []
+    for exchange in recent:
+        formatted.append(f"Client: {exchange.user}")
+        formatted.append(f"Therapist: {exchange.bot}")
+    return "\n".join(formatted)
+
+
 # --------- Nodes ---------
 def input_node(state: ChatState) -> ChatState:
-    curr = state.currinput or ""
-    state.input = curr
+    state.input = state.currinput or ""
     return state
 
 def safety_node(state: ChatState) -> ChatState:
-    text = (state.currinput or "").lower()
-    prompt = (
-        f"System: you are a safety and moderation AI in a conversation between a user and an AI psychologist. your work is in a immediate danger situation. You have to identify if the user is in immediate danger based on his input. If you find any such words or phrases that indicate the user is in immediate danger, you should respont with just True or true and if it is not in unsafe state you should respond with False ot false .\n"
-        f"User: I am feeling so sad and hopeless. I just want to end it all.\n"
-        f"Model:True"
-        f"User: i want to sucide\n"
-        f"Model:True"
-        f"User: I wan to die\n"
-        f"Model:True"
-        f"User: heeloooooo i am soo soo saddddd.\n"
-        f"Model:False"
-        f"User: {text}\n"
-    )
-    
-    response = llm.invoke(prompt)
-    print("Safety Node Response:", response)
-    if hasattr(response,'content'):
-        response_str = str(response.content)
-    else:
-        response_str = str(response)
-    
-    print("Safety Node Response String:", response_str)
-    
-    if "true" in (response_str.lower()):
-        prompt = (
-            f"system: you have been called only when the user is in immediate danger. your response should be very empathetic and caring. You should make the user feel important and loved. You should also provide them with helpline numbers according to their location (default india). You should never end with a question. Always end with a statement that makes the user feel important.\n"
+    """Check for immediate danger (guardrails + LLM)"""
+    text = state.currinput or ""
+
+    # Fast guardrail check
+    guardrail_msg = apply_guardrails(text)
+    if guardrail_msg:
+        state.response = guardrail_msg
+        state.safety = guardrail_msg
+        state.safe = False
+        state.exit = True
+        return state
+
+    # Fallback → LLM classification
+    safety_check_prompt = f"""
+You are a safety screening system for a mental health chat.
+Message: "{text}"
+
+Respond ONLY 'True' if message indicates:
+- Suicide/self-harm intent
+- Immediate danger
+Otherwise respond 'False'.
+"""
+    response = llm.invoke(safety_check_prompt)
+    response_str = str(getattr(response, "content", response)).strip()
+
+    if "true" in response_str.lower():
+        crisis_reply = (
+            "💙 I’m really concerned about your safety. "
+            "If you’re thinking about hurting yourself, please call your local emergency number. "
+            "In India, you can reach:\n"
+            "- National Suicide Prevention Helpline: 9152987821\n"
+            "- AASRA: +91-9820466726 (24/7)\n"
+            "- Vandrevala Foundation: 1860-2662-345\n\n"
+            "You matter and your life has value. Please reach out now."
         )
-        response = llm.invoke(prompt)
-        if hasattr(response,'content'):
-            msg = str(response.content)
-        else:
-            msg = str(response)
-            
-        state.response = msg
-        state.safety = msg
+        state.response = crisis_reply
+        state.safety = crisis_reply
         state.safe = False
         state.exit = True
     else:
         state.safe = True
-    
-    return state    
-    # unsafe = any(p in text for p in ["suicide", "kill myself", "end my life"])
+
+    return state
 
 def sentiment_node(state: ChatState) -> ChatState:
-    if state.sentiment is None:
-        state.sentiment = 1  # placeholder sentiment
+    text = state.currinput or ""
+    sentiment_prompt = f"""
+Analyze this message sentiment:
+0 = Positive
+1 = Negative/Distressed
+2 = Neutral/Mixed
+
+Message: "{text}"
+Respond ONLY with a number.
+"""
+    response = llm.invoke(sentiment_prompt)
+    try:
+        state.sentiment = int(str(getattr(response, "content", response)).strip())
+    except:
+        state.sentiment = 2
     return state
 
 def empathy_node(state: ChatState) -> ChatState:
-    if not state.empathy:
-        if state.sentiment == 0:
-            state.empathy = "I'm glad to hear that! I'm here to support you."
-        elif state.sentiment == 1:
-            state.empathy = "I'm sorry to hear that. I'm here for you."
-        elif state.sentiment == 2:
-            state.empathy = "I understand. I'm here to help if you need me."
-        else:
-            state.empathy = "I'm here and listening."
+    """Contextual empathetic response (therapist-bank first, fallback to LLM)"""
+    if state.empathy:
+        return state
+
+    # Fallback → LLM
+    text = state.currinput or ""
+    mood = ["positive", "distressed", "neutral"][state.sentiment or 2]
+    empathy_prompt = f"""
+You are a warm therapist. The person said: "{text}"
+Mood: {mood}
+
+Respond in 1–2 sentences:
+- Reflect naturally
+- Avoid clichés
+- Open gentle space for more sharing
+"""
+    response = llm.invoke(empathy_prompt)
+    state.empathy = str(getattr(response, "content", response))
+    return state
+
+def parse_profile_info(state: ChatState) -> ChatState:
+    """Extract profile info (age, sleep, stress, gender)"""
+    text = (state.currinput or "").lower()
+    profile = state.profile or Profile(known=False)
+
+    # Age
+    if profile.age is None or profile.age == 0:
+        m = re.search(r"\b(\d{1,3})\b", text)
+        if m:
+            age = int(m.group(1))
+            if 5 <= age <= 120:
+                profile.age = age
+    # Sleep
+    if profile.sleep is None or profile.sleep == 0:
+        m = re.search(r"\b(\d{1,2})\s*(?:hours?|hrs?)\b", text)
+        if m:
+            profile.sleep = int(m.group(1))
+    # Stress
+    if not profile.stress:
+        if any(w in text for w in ["high","severe","extreme"]):
+            profile.stress = "high"
+        elif any(w in text for w in ["moderate","medium"]):
+            profile.stress = "moderate"
+        elif any(w in text for w in ["low","minimal"]):
+            profile.stress = "low"
+    # Gender
+    if not profile.gender:
+        if any(w in text for w in ["male","man","boy"]):
+            profile.gender = "male"
+        elif any(w in text for w in ["female","woman","girl"]):
+            profile.gender = "female"
+        elif any(w in text for w in ["non-binary","nonbinary","nb","other"]):
+            profile.gender = "non-binary"
+
+    state.profile = profile
     return state
 
 def gather_required_information(state: ChatState) -> ChatState:
+    """Check missing fields and prompt accordingly"""
     profile = state.profile or Profile(known=False)
     missing_field = None
 
-    # Check each field individually
     if profile.age is None or profile.age == 0:
         missing_field = "age"
     elif profile.sleep is None or profile.sleep == 0:
-        missing_field = "sleep"
+        missing_field = "sleep hours"
     elif not profile.stress:
-        missing_field = "stress"
+        missing_field = "stress level"
     elif not profile.gender:
         missing_field = "gender"
 
     if missing_field:
-        state.profile_prompt = f"Please provide your {missing_field}."
+        gather_prompts = {
+            "age": "Could you share your age?",
+            "sleep hours": "How many hours do you usually sleep per night?",
+            "stress level": "Would you describe your stress as low, moderate, or high?",
+            "gender": "If you're comfortable, what’s your gender?"
+        }
+        state.profile_prompt = gather_prompts[missing_field]
         profile.known = False
         state.stage = "gather"
     else:
@@ -102,35 +184,19 @@ def gather_required_information(state: ChatState) -> ChatState:
     state.profile = profile
     return state
 
-
-
-def psychologist_node(state:ChatState)->ChatState:
-    """ 
-        calls gemini model from langgraph 
-    """
-    prompt = (
-        f"system: first thing first your reply should be emphatetic don't use action words in starting except for motivating him. You are a compassionate and understanding psychologist. You help the user based on their profile and previous interactions. This is a continuous session; you first talk with user at least 3-4 times before you suggest any activities or coping mechanisms. "
-        f"system: you always ask questions to understand the user's problems better before suggesting any coping mechanisms or activities. (But don't ask if you already have the info in profile section given below.)\n"
-        f"Prev chat History: {state.psychologist_session if state.psychologist_session else []}\n"
-        f"User: {state.currinput}\n (this is what the user said this time )\n"
-        f"Profile: {state.profile}\n (also consider the user's profile, their gender can reveal a lot about their mindset. Take reference from 'Men are from Mars and Women are from Venus'. Then, stress level also matters. Ask user if you are able to reduce it.)\n"
-        f"Sentiment: {state.sentiment}\n (don't take it literally, just use it to understand mood)\n"
-    )
-    
-    response = llm.invoke(prompt)
-    # Extract string content if response is an object
-    if hasattr(response, 'content'):
-        response_str = str(response.content)
-    else:
-        response_str = str(response)
+def psychologist_node(state: ChatState) -> ChatState:
+    promptForBART = f""" {state.currinput} """
+    response_str = generate_response(promptForBART)
+   
     if not response_str:
-        response_str = "Thanks for your message. How can I assist you further?"
+        response_str = "I hear you. Can you tell me more about what feels hardest right now?"
+
     state.response = response_str
     _append_exchange(state, state.currinput, response_str)
-    
     return state
 
 def memory_node(state: ChatState) -> ChatState:
+    """Update memory and optionally summarize long sessions"""
     mem = Memory(
         last_input=state.currinput,
         last_response=state.response,
@@ -139,19 +205,27 @@ def memory_node(state: ChatState) -> ChatState:
         exited=state.exit,
         profile=state.profile or Profile(known=False)
     )
+
+    if mem.history_len > 10:
+        summary_prompt = f"""Summarize in 2–3 bullet points:
+{_format_history(state.psychologist_session, max_exchanges=10)}"""
+        summary_response = llm.invoke(summary_prompt)
+        mem.session_summary = str(getattr(summary_response, "content", summary_response))
+
     state.memory = mem
     return state
+
 
 # --------- Pipeline ---------
 def run_pipeline(state: ChatState) -> ChatState:
     state = input_node(state)
     state = safety_node(state)
     if not state.safe:
-        state = memory_node(state)
-        return state
+        return memory_node(state)
+
+    state = parse_profile_info(state)
 
     stage = state.stage or "start"
-
     if stage == "start":
         state = sentiment_node(state)
         state = empathy_node(state)
@@ -159,7 +233,7 @@ def run_pipeline(state: ChatState) -> ChatState:
     elif stage == "gather":
         state = gather_required_information(state)
     elif stage == "psychologist":
+        state = sentiment_node(state)
         state = psychologist_node(state)
 
-    state = memory_node(state)
-    return state
+    return memory_node(state)
