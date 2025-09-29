@@ -49,7 +49,7 @@ const ProfileInsights = () => {
     name: "",
     email: "",
     bio: "",
-    dateJoined: new Date(),
+    dateJoined: new Date(), // Keep as Date object
     avatar: "",
   });
   const [stats, setStats] = useState<UserStats>({
@@ -79,13 +79,24 @@ const ProfileInsights = () => {
         if (!res.ok) throw new Error("Failed to fetch profile");
 
         const data = await res.json();
+
+        // Fixed: Properly handle dateJoined as Date object
+        let dateJoined = new Date();
+        if (data.date_joined) {
+          // Try to parse the date_joined from API
+          const parsedDate = new Date(data.date_joined);
+          if (!isNaN(parsedDate.getTime())) {
+            dateJoined = parsedDate;
+          }
+        }
+
         setUserInfo({
           id: data.id,
           name: data.name,
           email: data.email,
           role: data.role,
           bio: data.bio || "No bio set yet", // placeholder until DB has bio
-          dateJoined: data.date_joined || new Date().toLocaleDateString(),
+          dateJoined: dateJoined, // Now always a Date object
           avatar: data.avatar || "", // placeholder
         });
       } catch (err) {
@@ -96,7 +107,17 @@ const ProfileInsights = () => {
     fetchProfile();
   }, []);
 
-  if (!userInfo) {
+  // Initialize stats and achievements after userInfo is loaded
+  useEffect(() => {
+    if (userInfo.name) {
+      // Only calculate when profile is loaded
+      calculateStats();
+      initializeAchievements();
+    }
+  }, [userInfo.name]);
+
+  if (!userInfo.name) {
+    // Check for name instead of userInfo
     return (
       <Card className="p-6 shadow-md">
         <CardHeader>

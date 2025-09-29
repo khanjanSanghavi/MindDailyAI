@@ -1,0 +1,290 @@
+from fastapi import APIRouter, HTTPException, Depends, status, Query
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from typing import List, Optional
+from datetime import date, datetime
+
+from models.dbModels import Journal, User, compute_journaling_streak
+from core.db import get_db
+from core.oauth2 import get_current_user
+
+from fastapi.responses import FileResponse, StreamingResponse
+from typing import List, Optional, Dict, Any
+from datetime import date, datetime
+import json
+import io
+import time # Used for generating unique filenames
+
+
+# -------------------------------#
+# Pydantic models
+# -------------------------------#
+class JournalBase(BaseModel):
+    title: str
+    content: str
+    date: date
+    mood: Optional[str] = None
+    tags: Optional[List[str]] = []
+    is_locked: Optional[bool] = False
+
+class JournalCreate(JournalBase):
+    pass
+
+class JournalUpdate(BaseModel):
+    title: Optional[str] = None
+    content: Optional[str] = None
+    mood: Optional[str] = None
+    tags: Optional[List[str]] = None
+    is_locked: Optional[bool] = None
+
+class JournalOut(JournalBase):
+    id: int
+    user_id: int
+    created_at: datetime
+    updated_at: datetime
+    class Config:
+        orm_mode = True
+
+# -------------------------------#
+# Router
+# -------------------------------#
+router = APIRouter(prefix="/journals", tags=["Journals"])
+
+class StreakResponse(BaseModel):
+    streak: int
+
+@router.get("/streak", response_model=StreakResponse)
+def get_journal_streak(
+    db: Session = Depends(get_db), 
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Computes and returns the user's current journaling streak.
+    Requires authentication via Bearer token.
+    """
+    s = compute_journaling_streak(db, current_user.id)
+    return {"streak": int(s or 0)}
+
+# -------------------------------#
+# Journal CRUD Operations
+# -------------------------------#
+@router.post("/", response_model=JournalOut, status_code=status.HTTP_201_CREATED)
+def create_journal_entry(
+    journal_in: JournalCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Creates a new journal entry for the authenticated user.
+    """
+    # Check if a journal entry already exists for this date for the current user
+    existing_entry = (
+        db.query(Journal)
+        .filter(Journal.user_id == current_user.id, Journal.date == journal_in.date)
+        .first()
+    )
+    if existing_entry:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Journal entry for this date already exists."
+        )
+
+    now = datetime.utcnow()
+
+    # Create the new journal entry
+    new_entry = Journal(
+        **journal_in.dict(),
+        user_id=current_user.id,
+        created_at=now,
+        updated_at=now,  # ✅ FIX: set updated_at explicitly
+    )
+    db.add(new_entry)
+    db.commit()
+    db.refresh(new_entry)
+    return new_entry
+
+
+@router.get("/", response_model=List[JournalOut])
+def get_all_journals(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    date: Optional[date] = Query(None)
+):
+    """
+    Retrieves all journal entries for the authenticated user.
+    """
+    query = db.query(Journal).filter(Journal.user_id == current_user.id)
+    if date:
+        query = query.filter(Journal.date == date)
+        
+    journals = query.order_by(Journal.date.desc()).all()
+    return journals
+
+@router.get("/{journal_id}", response_model=JournalOut)
+def get_journal_by_id(
+    journal_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Retrieves a single journal entry by its ID.
+    """
+    journal_entry = (
+        db.query(Journal)
+        .filter(Journal.user_id == current_user.id, Journal.id == journal_id)
+        .first()
+    )
+    if not journal_entry:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Journal entry not found."
+        )
+    return journal_entry
+
+@router.put("/{journal_id}", response_model=JournalOut)
+def update_journal_entry(
+    journal_id: int,
+    journal_in: JournalUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Updates a specific journal entry.
+    """
+    journal_entry = (
+        db.query(Journal)
+        .filter(Journal.user_id == current_user.id, Journal.id == journal_id)
+        .first()
+    )
+    if not journal_entry:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Journal entry not found."
+        )
+
+    # Update only the provided fields
+    update_data = journal_in.dict(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(journal_entry, key, value)
+    
+    journal_entry.updated_at = datetime.now()
+    db.commit()
+    db.refresh(journal_entry)
+    return journal_entry
+
+@router.delete("/{journal_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_journal_entry(
+    journal_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Deletes a specific journal entry.
+    """
+    journal_entry = (
+        db.query(Journal)
+        .filter(Journal.user_id == current_user.id, Journal.id == journal_id)
+        .first()
+    )
+    if not journal_entry:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Journal entry not found."
+        )
+    db.delete(journal_entry)
+    db.commit()
+    return {"message": "Journal entry deleted successfully"}
+
+
+
+@router.get("/date/{entry_date}", response_model=Optional[JournalOut])
+def get_journal_by_date(
+    entry_date: date,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    journal_entry = (
+        db.query(Journal)
+        .filter(Journal.user_id == current_user.id, Journal.date == entry_date)
+        .first()
+    )
+    if not journal_entry:
+        raise HTTPException(status_code=404, detail="No entry found for this date")
+    return journal_entry
+
+# -------------------------------#
+# NEW: Sharing Endpoint Logic
+# -------------------------------#
+
+def summarize_journal_for_psychologist(entry: Journal) -> Dict[str, Any]:
+    """
+    Generates a structured, summarized report. 
+    In a real app, this should use an LLM or NLP for accurate summarization.
+    """
+    # Summary of the entry, maintaining authenticity and precision.
+    summary = (
+        f"Journal entry from {entry.date.isoformat()}. "
+        f"Title: '{entry.title}'. "
+        f"User-Reported Mood: {entry.mood or 'Not specified'}."
+    )
+    
+    data = {
+        "report_type": "Psychologist Journal Summary Report",
+        "entry_id": entry.id,
+        "date_of_entry": entry.date.isoformat(),
+        "user_reported_mood": entry.mood,
+        "summary": summary,
+        "keywords_extracted": entry.tags if entry.tags else [],
+        "content_snippet": entry.content[:200] + "..." if len(entry.content) > 200 else entry.content,
+        "note": "This structured data is intended for professional use to quickly assess the user's mental state and content themes."
+    }
+    return data
+
+
+@router.get("/{journal_id}/share")
+async def share_journal_entry(
+    journal_id: int,
+    # ❌ REMOVED: format: str = Query(..., description="..."),
+    format: str = Query(..., description="Desired output format: 'json' (summarized for psychologist) or 'pdf' (full entry)"), # Kept for API contract
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Generates a summarized JSON file for sharing. 
+    (PDF generation is handled client-side).
+    """
+    # ❌ MODIFIED: Only process JSON format on the backend
+    if format != "json": 
+        # Since the frontend will handle PDF, we only need to respond if it's JSON.
+        # If the frontend somehow calls with 'pdf', we raise a clear error.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid format specified. Only 'json' is supported via the API."
+        )
+
+    journal_entry = (
+        db.query(Journal)
+        .filter(Journal.user_id == current_user.id, Journal.id == journal_id)
+        .first()
+    )
+    if not journal_entry:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Journal entry not found."
+        )
+    
+    # 1. JSON Format (Summarized for Psychologist) - REMAINS THE SAME
+    if format == "json":
+        summary_data = summarize_journal_for_psychologist(journal_entry)
+        
+        filename = f"journal_summary_report_{journal_entry.id}_{int(time.time())}.json"
+        
+        json_data = json.dumps(summary_data, indent=2).encode('utf-8')
+        
+        return StreamingResponse(
+            io.BytesIO(json_data),
+            media_type="application/json",
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}"
+            }
+        )
