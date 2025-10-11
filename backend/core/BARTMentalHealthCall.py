@@ -1,7 +1,9 @@
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 import torch
 # Load tokenizer and model from Hugging Face Hub
-model_name = "KhanjanSanghavi/bart-finetuned"
+# model_name = "KhanjanSanghavi/bart-finetuned"
+model_name = "KhanjanSanghavi/bart-finetuned-continued"
+
 
 tokenizer = AutoTokenizer.from_pretrained(model_name)
 model = AutoModelForSeq2SeqLM.from_pretrained(model_name)

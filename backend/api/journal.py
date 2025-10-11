@@ -1,59 +1,48 @@
 from fastapi import APIRouter, HTTPException, Depends, status, Query
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from datetime import date, datetime
-
-from models.dbModels import Journal, User, compute_journaling_streak
+from models.dbModels import Journal, User
 from core.db import get_db
 from core.oauth2 import get_current_user
-
 from fastapi.responses import FileResponse, StreamingResponse
 from typing import List, Optional, Dict, Any
 from datetime import date, datetime
 import json
 import io
 import time # Used for generating unique filenames
+from fastapi import APIRouter 
+from core.db import get_db
+from sqlalchemy.orm import Session
+from datetime import timezone,datetime,timedelta
+from models.dbModels import Journal
+from models.journal import JournalCreate, JournalOut, JournalUpdate, StreakResponse
 
 
-#TODO- priyank - this should go in models/journal.py
+router = APIRouter(prefix="/streak", tags=["streak"])
 
-# -------------------------------#
-# Pydantic models
-# -------------------------------#
-class JournalBase(BaseModel):
-    title: str
-    content: str
-    date: date
-    mood: Optional[str] = None
-    tags: Optional[List[str]] = []
-    is_locked: Optional[bool] = False
+def compute_journaling_streak(db: Session, user_id: int) -> int:
+    """
+    Computes a simple streak: consecutive days including today that have an entry.
+    This is a DB-driven implementation but minimal — for larger datasets consider optimizing.
+    """
+    today = datetime.now(timezone.utc).date()
+    # fetch dates for user's journals ordered desc
+    rows = db.query(Journal.date).filter(Journal.user_id == user_id).order_by(Journal.date.desc()).all()
+    dates = [r[0] for r in rows]
+    streak = 0
+    current = today
+    for d in dates:
+        if d == current:
+            streak += 1
+            current = current - timedelta(days=1)
+        elif d < current:
+            break  # Gap in the streak
+    return int(streak)
 
-class JournalCreate(JournalBase):
-    pass
-
-class JournalUpdate(BaseModel):
-    title: Optional[str] = None
-    content: Optional[str] = None
-    mood: Optional[str] = None
-    tags: Optional[List[str]] = None
-    is_locked: Optional[bool] = None
-
-class JournalOut(JournalBase):
-    id: int
-    user_id: int
-    created_at: datetime
-    updated_at: datetime
-    class Config:
-        form_attributes = True
-
-# -------------------------------#
-# Router
-# -------------------------------#
 router = APIRouter(prefix="/journals", tags=["Journals"])
 
-class StreakResponse(BaseModel):
-    streak: int
+
 
 @router.get("/streak", response_model=StreakResponse)
 def get_journal_streak(
@@ -77,9 +66,7 @@ def get_journal_streak(
     s = compute_journaling_streak(db, user_id)
     return {"streak": int(s or 0)}
 
-# -------------------------------#
-# Journal CRUD Operations
-# -------------------------------#
+
 @router.post("/", response_model=JournalOut, status_code=status.HTTP_201_CREATED)
 def create_journal_entry(
     journal_in: JournalCreate,
@@ -226,90 +213,99 @@ def get_journal_by_date(
         raise HTTPException(status_code=404, detail="No entry found for this date")
     return journal_entry
 
-# -------------------------------#
-# NEW: Sharing Endpoint Logic
-# -------------------------------#
 
-def summarize_journal_for_psychologist(entry: Journal) -> Dict[str, Any]:
-    """
-    Generates a structured, summarized report. 
-    In a real app, this should use an LLM or NLP for accurate summarization.
-    """
-    # Summary of the entry, maintaining authenticity and precision.
-    summary = (
-        f"Journal entry from {entry.date.isoformat()}. "
-        f"Title: '{entry.title}'. "
-        f"User-Reported Mood: {entry.mood or 'Not specified'}."
-    )
+
+
+
+
+
+
+
+
+
+
+# def summarize_journal_for_psychologist(entry: Journal) -> Dict[str, Any]:
+#     """
+#     Generates a structured, summarized report. 
+#     In a real app, this should use an LLM or NLP for accurate summarization.
+#     """
+#     # Summary of the entry, maintaining authenticity and precision.
+#     summary = (
+#         f"Journal entry from {entry.date.isoformat()}. "
+#         f"Title: '{entry.title}'. "
+#         f"User-Reported Mood: {entry.mood or 'Not specified'}."
+#     )
     
-    # Access actual values from SQLAlchemy instance
-    # Access actual values from SQLAlchemy instance, not Column objects
-    tags = getattr(entry, 'tags', [])
-    if tags is None:
-        tags = []
-    content = getattr(entry, 'content', "")
-    if content is None:
-        content = ""
-    # Ensure content is a string before slicing
-    if not isinstance(content, str):
-        content = str(content)
-    content_snippet = content[:200] + "..." if len(content) > 200 else content
-    data = {
-        "report_type": "Psychologist Journal Summary Report",
-        "entry_id": entry.id,
-        "date_of_entry": entry.date.isoformat() if hasattr(entry.date, 'isoformat') else str(entry.date),
-        "user_reported_mood": entry.mood,
-        "summary": summary,
-        "keywords_extracted": tags,
-        "content_snippet": content_snippet,
-        "note": "This structured data is intended for professional use to quickly assess the user's mental state and content themes."
-    }
-    return data
+#     # Access actual values from SQLAlchemy instance
+#     # Access actual values from SQLAlchemy instance, not Column objects
+#     tags = getattr(entry, 'tags', [])
+#     if tags is None:
+#         tags = []
+#     content = getattr(entry, 'content', "")
+#     if content is None:
+#         content = ""
+#     # Ensure content is a string before slicing
+#     if not isinstance(content, str):
+#         content = str(content)
+#     content_snippet = content[:200] + "..." if len(content) > 200 else content
+#     data = {
+#         "report_type": "Psychologist Journal Summary Report",
+#         "entry_id": entry.id,
+#         "date_of_entry": entry.date.isoformat() if hasattr(entry.date, 'isoformat') else str(entry.date),
+#         "user_reported_mood": entry.mood,
+#         "summary": summary,
+#         "keywords_extracted": tags,
+#         "content_snippet": content_snippet,
+#         "note": "This structured data is intended for professional use to quickly assess the user's mental state and content themes."
+#     }
+#     return data
 
 
-@router.get("/{journal_id}/share")
-async def share_journal_entry(
-    journal_id: int,
-    format: str = Query(..., description="Desired output format: 'json' (summarized for psychologist) or 'pdf' (full entry)"), # Kept for API contract
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """
-    Generates a summarized JSON file for sharing. 
-    (PDF generation is handled client-side).
-    """
-    # ❌ MODIFIED: Only process JSON format on the backend
-    if format != "json": 
-        # Since the frontend will handle PDF, we only need to respond if it's JSON.
-        # If the frontend somehow calls with 'pdf', we raise a clear error.
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid format specified. Only 'json' is supported via the API."
-        )
 
-    journal_entry = (
-        db.query(Journal)
-        .filter(Journal.user_id == current_user.id, Journal.id == journal_id)
-        .first()
-    )
-    if not journal_entry:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Journal entry not found."
-        )
+# #TODO why the fuck are we staring this?????????
+# @router.get("/{journal_id}/share")
+# async def share_journal_entry(
+#     journal_id: int,
+#     format: str = Query(..., description="Desired output format: 'json' (summarized for psychologist) or 'pdf' (full entry)"), # Kept for API contract
+#     db: Session = Depends(get_db),
+#     current_user: User = Depends(get_current_user)
+# ):
+#     """
+#     Generates a summarized JSON file for sharing. 
+#     (PDF generation is handled client-side).
+#     """
+#     # ❌ MODIFIED: Only process JSON format on the backend
+#     if format != "json": 
+#         # Since the frontend will handle PDF, we only need to respond if it's JSON.
+#         # If the frontend somehow calls with 'pdf', we raise a clear error.
+#         raise HTTPException(
+#             status_code=status.HTTP_400_BAD_REQUEST,
+#             detail="Invalid format specified. Only 'json' is supported via the API."
+#         )
+
+#     journal_entry = (
+#         db.query(Journal)
+#         .filter(Journal.user_id == current_user.id, Journal.id == journal_id)
+#         .first()
+#     )
+#     if not journal_entry:
+#         raise HTTPException(
+#             status_code=status.HTTP_404_NOT_FOUND,
+#             detail="Journal entry not found."
+#         )
     
-    # 1. JSON Format (Summarized for Psychologist) - REMAINS THE SAME
-    if format == "json":
-        summary_data = summarize_journal_for_psychologist(journal_entry)
+#     # 1. JSON Format (Summarized for Psychologist) - REMAINS THE SAME
+#     if format == "json":
+#         summary_data = summarize_journal_for_psychologist(journal_entry)
         
-        filename = f"journal_summary_report_{journal_entry.id}_{int(time.time())}.json"
+#         filename = f"journal_summary_report_{journal_entry.id}_{int(time.time())}.json"
         
-        json_data = json.dumps(summary_data, indent=2).encode('utf-8')
+#         json_data = json.dumps(summary_data, indent=2).encode('utf-8')
         
-        return StreamingResponse(
-            io.BytesIO(json_data),
-            media_type="application/json",
-            headers={
-                "Content-Disposition": f"attachment; filename={filename}"
-            }
-        )
+#         return StreamingResponse(
+#             io.BytesIO(json_data),
+#             media_type="application/json",
+#             headers={
+#                 "Content-Disposition": f"attachment; filename={filename}"
+#             }
+#         )

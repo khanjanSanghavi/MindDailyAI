@@ -4,9 +4,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Eye, EyeOff } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Eye, EyeOff, UserCheck, Stethoscope } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import axios from "axios";
+import { findSourceMap } from 'module';
 
 const LoginForm = () => {
   const navigate = useNavigate();
@@ -15,6 +17,7 @@ const LoginForm = () => {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
+    role:'',
     rememberMe: false
   });
   const [loading, setLoading] = useState(false);
@@ -23,8 +26,9 @@ const handleSubmit = async (e: React.FormEvent) => {
   e.preventDefault();
   setLoading(true);
 
-  try {
-    const res = await axios.post("http://localhost:8000/users/login", {
+  if(formData.role == "User"){
+     try {
+      const res = await axios.post("http://localhost:8000/users/login", {
       email: formData.email,
       password: formData.password,
     });
@@ -49,6 +53,30 @@ const handleSubmit = async (e: React.FormEvent) => {
   } finally {
     setLoading(false);
   }
+  }else{
+    try{
+      await axios.post("http://127.0.0.1:8000/psychologist/login",{
+          email: formData.email,
+          password: formData.password
+      })
+
+    toast({
+      title: "Welcome back!",
+      description: `Successfully logged in.`,
+    });
+      navigate("/PsychologistDashboard")
+    }catch(err: any){
+      toast({
+      title: "Login failed",
+      description: err.response?.data?.detail || "Invalid credentials",
+      variant: "destructive",
+    });
+    
+    }finally{
+      setLoading(false);
+    }
+  }
+ 
 };
 
 
@@ -71,6 +99,36 @@ const handleSubmit = async (e: React.FormEvent) => {
           placeholder="Enter your email"
           required
         />
+      </div>
+
+      {/* Role Selection */}
+      <div className="space-y-2">
+        <Label className="text-foreground font-medium">I am a</Label>
+        <Select value={formData.role} onValueChange={(value) => handleInputChange('role', value)}>
+          <SelectTrigger className="h-12 bg-input/50 border-border/50 focus:border-primary rounded-xl">
+            <SelectValue placeholder="Select your role" />
+          </SelectTrigger>
+          <SelectContent className="bg-popover border-border rounded-xl">
+            <SelectItem value="User" className="rounded-lg">
+              <div className="flex items-center space-x-3">
+                <UserCheck className="h-4 w-4 text-primary" />
+                <div>
+                  <div className="font-medium">User</div>
+                  <div className="text-xs text-muted-foreground">Seeking mental wellness support</div>
+                </div>
+              </div>
+            </SelectItem>
+            <SelectItem value="Psychologist" className="rounded-lg">
+              <div className="flex items-center space-x-3">
+                <Stethoscope className="h-4 w-4 text-accent" />
+                <div>
+                  <div className="font-medium">Psychologist</div>
+                  <div className="text-xs text-muted-foreground">Professional providing care</div>
+                </div>
+              </div>
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Password Field */}
