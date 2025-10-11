@@ -1,7 +1,5 @@
-from requests import session
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
-from sqlalchemy.orm import Session
 from sqlalchemy import text
 from sqlalchemy import (
     Column,
@@ -16,21 +14,16 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from datetime import datetime, timezone, timedelta
-from typing import List, Optional, Dict, Any
 
 Base = declarative_base()
 
-# ---------------------------
-# Existing models (kept)
-# ---------------------------
+
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True, nullable=False)
     name = Column(String, nullable=False)
     email = Column(String, unique=True, index=True, nullable=False)
-    role = Column(String, nullable=False)
     gathered_data = Column(JSON, default={})
     password = Column(String, nullable=False)
     severity = Column(String, nullable=True, default="low",server_default=text("'low'"))  # e.g., "low", "moderate", "high"
@@ -57,12 +50,9 @@ class Conversation(Base):
     role = Column(String)  # "user" or "assistant"
     message = Column(JSON, default=[])
     
-    user = relationship("User", back_populates="conversations")  # <-- Add this line
+    user = relationship("User", back_populates="conversations") 
 
 
-# ---------------------------
-# New Journaling models
-# ---------------------------
 class Journal(Base):
     """
     Journal Entry model for storing user's daily reflections.
@@ -83,30 +73,15 @@ class Journal(Base):
 
     # Ensure a user can only have one journal entry per day
     __table_args__ = (UniqueConstraint("user_id", "date"),)
-
+    
     # relationship
     user = relationship("User", back_populates="journals")
 
-
-#TODO- priyank - this should go in a separate file
-# -------------------------------#
-# Convenience utils (kept)
-# -------------------------------#
-def compute_journaling_streak(db: Session, user_id: int) -> int:
-    """
-    Computes a simple streak: consecutive days including today that have an entry.
-    This is a DB-driven implementation but minimal — for larger datasets consider optimizing.
-    """
-    today = datetime.now(timezone.utc).date()
-    # fetch dates for user's journals ordered desc
-    rows = db.query(Journal.date).filter(Journal.user_id == user_id).order_by(Journal.date.desc()).all()
-    dates = [r[0] for r in rows]
-    streak = 0
-    current = today
-    for d in dates:
-        if d == current:
-            streak += 1
-            current = current - timedelta(days=1)
-        elif d < current:
-            break  # Gap in the streak
-    return int(streak)
+class Psychologist(Base):
+    __tablename__ = "psychologists"
+    id = Column(Integer,primary_key=True,index=True)
+    name = Column(String,nullable=False)
+    email = Column(String,unique=True,index=True,nullable=False)
+    password = Column(String,nullable=False)
+    
+    

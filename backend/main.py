@@ -5,6 +5,7 @@ from fastapi.requests import Request
 from api.chat import router as chat_router
 from api.users import router as users_router
 from api.journal import router as journal_router
+from api.psychologist import router as psychologist_router
 from api.session import router as session_router
 from models.dbModels import Base
 from core.db import engine, get_db
@@ -41,4 +42,5 @@ async def preflight_handler(request: Request, rest_of_path: str):
 app.include_router(chat_router, prefix="/api")
 app.include_router(users_router)
 app.include_router(journal_router, prefix="/api")
+app.include_router(psychologist_router)
 app.include_router(session_router)

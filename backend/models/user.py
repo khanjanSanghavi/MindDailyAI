@@ -1,6 +1,8 @@
 # pydantic model for user
-from pydantic import BaseModel,EmailStr
-from typing import Optional,Dict
+import json
+from pydantic import BaseModel,EmailStr, Json
+from typing import Any, Optional,Dict
+from pydantic import json
 
 class User(BaseModel):
     id:Optional[int]
@@ -10,13 +12,9 @@ class User(BaseModel):
     password: str
     
     
-# -------------------------------#
-# Pydantic models
-# -------------------------------#
 class UserSignup(BaseModel):
     name: str
     email: EmailStr
-    role: str
     password: str
 
 class UserLogin(BaseModel):
@@ -28,11 +26,12 @@ class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
 
-class UserOut(BaseModel):   # ✅ response schema
+class UserOut(BaseModel):  
     id: int
     name: str
     email: EmailStr
-    role: str
+    gathered_data: Any
+    severity: str
 
     class Config:
         from_attributes = True

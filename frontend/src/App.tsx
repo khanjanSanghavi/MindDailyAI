@@ -17,7 +17,9 @@ import JournalInterface from "./components/journal/JournalInterface";
 import JournalLibrary from "./components/journal/JournalLibrary";
 import MoodCheck from "./components/MoodCheck";
 import ProfileInsights from "./components/profile/ProfileInsights";
+import Psychologist_Dashboard from "./components/Psychologist_Dashboard";
 import { initializeTestData } from "./utils/testData";
+
 
 const queryClient = new QueryClient();
 
@@ -40,12 +42,12 @@ const App = () => {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/chat" element={<ChatInterface />} />
             <Route path="/journal" element={<JournalInterface />} />
-          <Route path="/journal-library" element={<JournalLibrary />} />
+            <Route path="/journal-library" element={<JournalLibrary />} />
             <Route path="/breakdown" element={<BreakdownBox />} />
             <Route path="/breakdown-library" element={<BreakdownLibrary />} />
             <Route path="/mood-check" element={<MoodCheck />} />
             <Route path="/profile" element={<ProfileInsights />} />
-            <Route path="/admin" element={<div className="p-8 text-center">Admin Panel Coming Soon</div>} />
+            <Route path="/PsychologistDashboard" element={<Psychologist_Dashboard/>}/>
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

@@ -26,12 +26,13 @@ const RegisterForm = () => {
 const handleSubmit = async (e: React.FormEvent) => {
   e.preventDefault();
   setLoading(true);
+   
+  if(formData.role == "User"){
 
-  try {
-    await axios.post("http://localhost:8000/users/signup", {
+      try {
+      await axios.post("http://127.0.0.1:8000/users/signup", {
       name: formData.name,
       email: formData.email,
-      role: formData.role,
       password: formData.password,
     });
 
@@ -51,6 +52,30 @@ const handleSubmit = async (e: React.FormEvent) => {
   } finally {
     setLoading(false);
   }
+  }
+  else{
+    try {
+      await axios.post("http://127.0.0.1:8000/psychologist/signup",{
+          name: formData.name,
+          email: formData.email,
+          password: formData.password
+      })
+
+      toast({
+      title: "Account created successfully",
+      description: `Welcome, ${formData.name}! Please login with your credentials.`,
+    });
+    navigate("/login")
+    } catch (err: any) {
+      toast({
+      title: "Registration failed",
+      description: err.response?.data?.detail || "Something went wrong",
+      variant: "destructive",
+    });
+    }
+  }
+
+
 };
 
 
