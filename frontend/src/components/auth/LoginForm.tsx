@@ -55,10 +55,16 @@ const handleSubmit = async (e: React.FormEvent) => {
   }
   }else{
     try{
-      await axios.post("http://127.0.0.1:8000/psychologist/login",{
+      const res = await axios.post("http://127.0.0.1:8000/psychologist/login",{
           email: formData.email,
           password: formData.password
       })
+
+      // Save JWT token in localStorage
+    localStorage.setItem("accessToken", res.data.access_token);
+    console.log(res);
+    localStorage.setItem("psychologistId", res.data.psychologist_id);
+    console.log(localStorage.getItem("psychologistId"))
 
     toast({
       title: "Welcome back!",
