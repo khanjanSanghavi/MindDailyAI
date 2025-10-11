@@ -6,8 +6,6 @@ class Psychologist(BaseModel):
     name: str
     email: str
     password: str
-    
-    
 
 class PsychologistCreate(BaseModel):
     name: str
