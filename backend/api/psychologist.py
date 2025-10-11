@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from models.psychologist import PsychologistCreate,PsychologistOut,PsychologistLogin,PsychologistProfile
 from core.db import get_db
 
+
 router = APIRouter(prefix="/psychologist",tags=["Psychologist"])
 
 @router.get("/{id}",response_model=PsychologistProfile)
