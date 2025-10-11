@@ -1,20 +1,22 @@
+from os import name
 from fastapi import APIRouter, Depends,HTTPException
 from core.oauth2 import CREATE_ACCESS_TOKEN
 from core.utils import hasshed_password,verify_password
 from core.utils import hasshed_password
 from models.dbModels import Psychologist
 from sqlalchemy.orm import Session
-from models.psychologist import PsychologistCreate,PsychologistOut,PsychologistLogin
+from models.psychologist import PsychologistCreate,PsychologistOut,PsychologistLogin,PsychologistProfile
 from core.db import get_db
+
 
 router = APIRouter(prefix="/psychologist",tags=["Psychologist"])
 
-@router.get("/",response_model=PsychologistOut)
-def get_psychologist(db :Session = Depends(get_db)):
-    psychologists = db.query(Psychologist).all()
-    if not psychologists:
-        raise HTTPException(status_code=404,detail="no psychologists found")
-    return psychologists
+@router.get("/{id}",response_model=PsychologistProfile)
+def get_psychologist(id: int, db :Session = Depends(get_db)):
+    psychologist = db.query(Psychologist).filter(Psychologist.id == id).first()
+    if not psychologist:
+        raise HTTPException(status_code=404,detail="psychologist not found")
+    return psychologist
 
 
 @router.post("/signup")
@@ -48,13 +50,26 @@ def login(psycho:PsychologistLogin,db: Session = Depends(get_db)):
     return{"psychologist_id":dbpsycho.id,"access_token":token,"token_type": "bearer"}
     
     
-    
 
-@router.put("/{psychologistId}",response_model=PsychologistOut)
-def update_psychologist(psychologistId:int,db:Session = Depends(get_db)):
-    print()
-        
+@router.put("/{id}")
+def update_psychologist(id: int, psychologist: PsychologistProfile, db: Session = Depends(get_db)):
+    dbpsychologist = db.query(Psychologist).filter(Psychologist.id == id).first()
+    if not dbpsychologist:
+        raise HTTPException(status_code=404, detail="Psychologist not found")
 
-@router.delete("/{psychologistId}",response_model=PsychologistOut)
-def delete_psychologist(psychologistId):
-    print("get all psychologist",psychologistId)
+    dbpsychologist.name = psychologist.name or dbpsychologist.name  # type: ignore
+    dbpsychologist.email = psychologist.email or dbpsychologist.email  # type: ignore
+
+    db.commit()
+    db.refresh(dbpsychologist)
+    return {"msg": f"Psychologist with ID {id} updated successfully"}
+
+@router.delete("/{id}", response_model=dict)
+def delete_psychologist(id: int, db: Session = Depends(get_db)):
+    db_psycho = db.query(Psychologist).filter(Psychologist.id == id).first()
+    if not db_psycho:
+        raise HTTPException(status_code=404, detail="Psychologist not found")
+
+    db.delete(db_psycho)
+    db.commit()
+    return {"msg": f"Psychologist with ID {id} deleted successfully"}

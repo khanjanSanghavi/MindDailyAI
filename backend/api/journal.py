@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from datetime import timezone,datetime,timedelta
 from models.dbModels import Journal
 from models.journal import JournalCreate, JournalOut, JournalUpdate, StreakResponse
+from core.journalAnalysis import analyze_journal_entry
 
 
 router = APIRouter(prefix="/streak", tags=["streak"])
@@ -100,6 +101,11 @@ def create_journal_entry(
     db.add(new_entry)
     db.commit()
     db.refresh(new_entry)
+    # Analyze the journal entry asynchronously (non-blocking)
+    isAnalyzed = analyze_journal_entry(current_user.id, journal_in.content,db) #type: ignore
+    if not isAnalyzed:
+        raise HTTPException(status_code=500, detail="Error analyzing journal entry")
+    
     return new_entry
 
 
