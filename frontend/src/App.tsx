@@ -18,6 +18,7 @@ import JournalLibrary from "./components/journal/JournalLibrary";
 import MoodCheck from "./components/MoodCheck";
 import ProfileInsights from "./components/profile/ProfileInsights";
 import Psychologist_Dashboard from "./components/Psychologist_Dashboard";
+import ProfileSettings from "./components/ProfileSettings";
 import { initializeTestData } from "./utils/testData";
 
 
@@ -48,6 +49,7 @@ const App = () => {
             <Route path="/mood-check" element={<MoodCheck />} />
             <Route path="/profile" element={<ProfileInsights />} />
             <Route path="/PsychologistDashboard" element={<Psychologist_Dashboard/>}/>
+            <Route path="/profile-settings" element={<ProfileSettings />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

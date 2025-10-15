@@ -7,6 +7,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
   ArrowLeft,
   User,
   Camera,
@@ -15,10 +26,10 @@ import {
   Calendar,
   MessageCircle,
   BookOpen,
-  Heart,
-  Zap,
   Target,
   Star,
+  Save,
+  Trash2,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -45,12 +56,23 @@ interface UserStats {
 const ProfileInsights = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(true);
   const [userInfo, setUserInfo] = useState({
+    id: "",
     name: "",
     email: "",
+    username: "",
     bio: "",
-    dateJoined: new Date(), // Keep as Date object
+    dateJoined: new Date(),
     avatar: "",
+    role: "User",
+  });
+  const [editFormData, setEditFormData] = useState({
+    name: "",
+    email: "",
+    username: "",
+    bio: "",
+    password: "",
   });
   const [stats, setStats] = useState<UserStats>({
     journalingStreak: 0,
@@ -62,73 +84,236 @@ const ProfileInsights = () => {
   });
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [isEditing, setIsEditing] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const token = localStorage.getItem("accessToken");
-        if (!token) return;
-
-        const res = await fetch(`http://127.0.0.1:8000/users/${localStorage.getItem("userId")}`, {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!res.ok) throw new Error("Failed to fetch profile");
-
-        const data = await res.json();
-
-        // Fixed: Properly handle dateJoined as Date object
-        let dateJoined = new Date();
-        if (data.date_joined) {
-          // Try to parse the date_joined from API
-          const parsedDate = new Date(data.date_joined);
-          if (!isNaN(parsedDate.getTime())) {
-            dateJoined = parsedDate;
-          }
-        }
-
-        setUserInfo({
-          id: data.id,
-          name: data.name,
-          email: data.email,
-          role: data.role,
-          bio: data.bio || "No bio set yet", // placeholder until DB has bio
-          dateJoined: dateJoined, // Now always a Date object
-          avatar: data.avatar || "", // placeholder
-        });
-      } catch (err) {
-        console.error("Profile fetch error:", err);
-      }
-    };
-
     fetchProfile();
   }, []);
 
-  // Initialize stats and achievements after userInfo is loaded
   useEffect(() => {
     if (userInfo.name) {
-      // Only calculate when profile is loaded
       calculateStats();
       initializeAchievements();
     }
   }, [userInfo.name]);
 
-  if (!userInfo.name) {
-    // Check for name instead of userInfo
+  const fetchProfile = async () => {
+    try {
+      setIsLoading(true);
+      
+      // Check multiple possible localStorage key names
+      const token = 
+        localStorage.getItem("access_token") || 
+        localStorage.getItem("accessToken") ||
+        localStorage.getItem("token");
+      
+      const userId = 
+        localStorage.getItem("user_id") || 
+        localStorage.getItem("userId") ||
+        localStorage.getItem("id");
+
+      console.log("🔍 Debug - Token:", token ? "Found" : "Missing");
+      console.log("🔍 Debug - User ID:", userId);
+      console.log("🔍 Debug - All localStorage keys:", Object.keys(localStorage));
+
+      if (!token || !userId) {
+        console.error("❌ Missing credentials");
+        toast({
+          title: "Authentication Required",
+          description: "Please log in to view your profile",
+          variant: "destructive",
+        });
+        setTimeout(() => navigate("/login"), 1500);
+        return;
+      }
+
+      console.log("📡 Fetching profile from:", `http://127.0.0.1:8000/users/${userId}`);
+
+      const res = await fetch(`http://127.0.0.1:8000/users/${userId}`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+
+      console.log("📨 Response status:", res.status);
+
+      if (!res.ok) {
+        if (res.status === 401) {
+          console.error("❌ Unauthorized - Invalid token");
+          toast({
+            title: "Session expired",
+            description: "Please log in again",
+            variant: "destructive",
+          });
+          localStorage.clear();
+          setTimeout(() => navigate("/login"), 1500);
+          return;
+        }
+        
+        const errorText = await res.text();
+        console.error("❌ API Error:", errorText);
+        throw new Error(`Failed to fetch profile: ${res.status}`);
+      }
+
+      const data = await res.json();
+      console.log("✅ Profile data received:", data);
+
+      let dateJoined = new Date();
+      if (data.created_at || data.date_joined) {
+        const parsedDate = new Date(data.created_at || data.date_joined);
+        if (!isNaN(parsedDate.getTime())) {
+          dateJoined = parsedDate;
+        }
+      }
+
+      const profileData = {
+        id: data.id,
+        name: data.name || "User",
+        email: data.email || "",
+        username: data.username || "",
+        bio: data.bio || "No bio set yet",
+        dateJoined: dateJoined,
+        avatar: data.avatar || "",
+        role: data.role || "User",
+      };
+
+      console.log("✅ Setting profile data:", profileData);
+      setUserInfo(profileData);
+      setEditFormData({
+        name: profileData.name,
+        email: profileData.email,
+        username: profileData.username,
+        bio: profileData.bio === "No bio set yet" ? "" : profileData.bio,
+        password: "",
+      });
+      
+      setIsLoading(false);
+    } catch (err: any) {
+      console.error("❌ Profile fetch error:", err);
+      setIsLoading(false);
+      toast({
+        title: "Error Loading Profile",
+        description: err.message || "Failed to load profile. Please try again.",
+        variant: "destructive",
+      });
+      // Don't navigate away on error, let user retry
+    }
+  };
+
+  // Update the loading check at the bottom
+  if (isLoading) {
     return (
-      <Card className="p-6 shadow-md">
-        <CardHeader>
-          <CardTitle>Loading Profile...</CardTitle>
-        </CardHeader>
-      </Card>
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-card/50">
+        <Card className="p-6 shadow-md">
+          <CardHeader>
+            <CardTitle>Loading Profile...</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col items-center space-y-4">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+              <p className="text-sm text-muted-foreground">Please wait...</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
+  // If not loading but no user data, show error
+  if (!isLoading && !userInfo.name) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-card/50">
+        <Card className="p-6 shadow-md max-w-md">
+          <CardHeader>
+            <CardTitle className="text-destructive">Failed to Load Profile</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              We couldn't load your profile. Please check the console for details.
+            </p>
+            <div className="flex gap-2">
+              <Button onClick={fetchProfile} className="flex-1">
+                Retry
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={() => navigate("/dashboard")}
+                className="flex-1"
+              >
+                Back to Dashboard
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+  // const fetchProfile = async () => {
+  //   try {
+  //     const token = localStorage.getItem("access_token");
+  //     const userId = localStorage.getItem("user_id");
+
+  //     if (!token || !userId) {
+  //       toast({
+  //         title: "Error",
+  //         description: "Please log in again",
+  //         variant: "destructive",
+  //       });
+  //       navigate("/login");
+  //       return;
+  //     }
+
+  //     const res = await fetch(`http://127.0.0.1:8000/users/${userId}`, {
+  //       method: "GET",
+  //       headers: {
+  //         Authorization: `Bearer ${token}`,
+  //       },
+  //     });
+
+  //     if (!res.ok) throw new Error("Failed to fetch profile");
+
+  //     const data = await res.json();
+
+  //     let dateJoined = new Date();
+  //     if (data.created_at || data.date_joined) {
+  //       const parsedDate = new Date(data.created_at || data.date_joined);
+  //       if (!isNaN(parsedDate.getTime())) {
+  //         dateJoined = parsedDate;
+  //       }
+  //     }
+
+  //     const profileData = {
+  //       id: data.id,
+  //       name: data.name || "User",
+  //       email: data.email || "",
+  //       username: data.username || "",
+  //       bio: data.bio || "No bio set yet",
+  //       dateJoined: dateJoined,
+  //       avatar: data.avatar || "",
+  //       role: data.role || "User",
+  //     };
+
+  //     setUserInfo(profileData);
+  //     setEditFormData({
+  //       name: profileData.name,
+  //       email: profileData.email,
+  //       username: profileData.username,
+  //       bio: profileData.bio === "No bio set yet" ? "" : profileData.bio,
+  //       password: "",
+  //     });
+  //   } catch (err) {
+  //     console.error("Profile fetch error:", err);
+  //     toast({
+  //       title: "Error",
+  //       description: "Failed to load profile",
+  //       variant: "destructive",
+  //     });
+  //   }
+  // };
+
   const calculateStats = () => {
-    // Get journal entries
     const journalEntries = JSON.parse(
       localStorage.getItem("journalEntries") || "[]"
     );
@@ -136,7 +321,6 @@ const ProfileInsights = () => {
       key.startsWith("session_")
     );
 
-    // Calculate journaling streak
     const sortedEntries = journalEntries
       .map((entry: any) => ({ ...entry, date: new Date(entry.date) }))
       .sort((a: any, b: any) => b.date.getTime() - a.date.getTime());
@@ -163,7 +347,7 @@ const ProfileInsights = () => {
     setStats({
       journalingStreak: streak,
       totalSessions: sessions.length,
-      averageMood: 7.2, // Mock data
+      averageMood: 7.2,
       lastActive: new Date(),
       totalJournalEntries: journalEntries.length,
       daysActive: Math.max(streak, journalEntries.length),
@@ -248,63 +432,161 @@ const ProfileInsights = () => {
     setAchievements(achievementsList);
   };
 
+  const handleEditToggle = () => {
+    if (isEditing) {
+      // Reset form if canceling
+      setEditFormData({
+        name: userInfo.name,
+        email: userInfo.email,
+        username: userInfo.username,
+        bio: userInfo.bio === "No bio set yet" ? "" : userInfo.bio,
+        password: "",
+      });
+    }
+    setIsEditing(!isEditing);
+  };
+
   const handleSave = async () => {
+    setLoading(true);
     try {
-      const token = localStorage.getItem("accessToken"); // adjust key if different
-      if (!token) {
+      const token = localStorage.getItem("access_token");
+      const userId = localStorage.getItem("user_id");
+
+      if (!token || !userId) {
         toast({
           title: "Unauthorized",
           description: "Please log in again to update profile.",
           variant: "destructive",
         });
+        navigate("/login");
         return;
       }
 
-      const response = await fetch("http://localhost:8000/api/profile", {
+      // Prepare update data
+      const updateData: any = {};
+
+      if (editFormData.name && editFormData.name !== userInfo.name) {
+        updateData.name = editFormData.name;
+      }
+      if (editFormData.email && editFormData.email !== userInfo.email) {
+        updateData.email = editFormData.email;
+      }
+      if (editFormData.username && editFormData.username !== userInfo.username) {
+        updateData.username = editFormData.username;
+      }
+      if (editFormData.bio !== undefined) {
+        updateData.bio = editFormData.bio;
+      }
+      if (editFormData.password && editFormData.password.trim() !== "") {
+        updateData.password = editFormData.password;
+      }
+
+      const response = await fetch(`http://127.0.0.1:8000/users/${userId}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          name: userInfo.name,
-          email: userInfo.email,
-          bio: userInfo.bio,
-        }),
+        body: JSON.stringify(updateData),
       });
 
       if (!response.ok) {
-        throw new Error("Failed to update profile");
+        const errorData = await response.json();
+        throw new Error(errorData.detail || "Failed to update profile");
       }
 
       const updatedUser = await response.json();
 
-      // Update state and localStorage
+      // Update state
       setUserInfo((prev) => ({
         ...prev,
-        name: updatedUser.name,
-        email: updatedUser.email,
-        bio: updatedUser.bio,
+        name: updatedUser.name || prev.name,
+        email: updatedUser.email || prev.email,
+        username: updatedUser.username || prev.username,
+        bio: updatedUser.bio || prev.bio,
       }));
 
       localStorage.setItem("userName", updatedUser.name);
-      localStorage.setItem("userEmail", updatedUser.email);
-      localStorage.setItem("userBio", updatedUser.bio);
 
       toast({
         title: "Profile updated",
         description: "Your information has been saved successfully.",
       });
+
       setIsEditing(false);
+      setEditFormData((prev) => ({ ...prev, password: "" }));
     } catch (err: any) {
-      console.error(err);
+      console.error("Update error:", err);
       toast({
         title: "Update failed",
         description: err.message || "Something went wrong.",
         variant: "destructive",
       });
+    } finally {
+      setLoading(false);
     }
   };
+
+  const handleDeleteAccount = async () => {
+    try {
+      const token = localStorage.getItem("access_token");
+      const userId = localStorage.getItem("user_id");
+
+      if (!token || !userId) {
+        toast({
+          title: "Unauthorized",
+          description: "Please log in again",
+          variant: "destructive",
+        });
+        navigate("/login");
+        return;
+      }
+
+      const response = await fetch(`http://127.0.0.1:8000/users/${userId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (response.status === 204 || response.ok) {
+        toast({
+          title: "Account Deleted",
+          description: "Your account has been permanently deleted. Take care!",
+        });
+
+        // Clear all data
+        localStorage.clear();
+
+        // Redirect to home
+        setTimeout(() => {
+          navigate("/");
+        }, 1500);
+      } else {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || "Failed to delete account");
+      }
+    } catch (err: any) {
+      console.error("Delete error:", err);
+      toast({
+        title: "Deletion failed",
+        description: err.message || "Something went wrong.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  if (!userInfo.name) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Card className="p-6 shadow-md">
+          <CardHeader>
+            <CardTitle>Loading Profile...</CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
+    );
+  }
 
   const unlockedAchievements = achievements.filter((a) => a.unlocked);
   const progressAchievements = achievements.filter(
@@ -344,7 +626,8 @@ const ProfileInsights = () => {
 
           <Button
             variant="outline"
-            onClick={() => setIsEditing(!isEditing)}
+            onClick={handleEditToggle}
+            disabled={loading}
             className="border-border/50 bg-transparent"
           >
             {isEditing ? "Cancel" : "Edit Profile"}
@@ -365,7 +648,7 @@ const ProfileInsights = () => {
             <div className="flex items-center space-x-6">
               <div className="relative">
                 <div className="w-20 h-20 rounded-full bg-gradient-to-r from-primary to-accent flex items-center justify-center text-2xl font-bold text-white">
-                  {userInfo.name.charAt(0) || "U"}
+                  {(editFormData.name || userInfo.name).charAt(0).toUpperCase() || "U"}
                 </div>
                 {isEditing && (
                   <Button
@@ -381,29 +664,55 @@ const ProfileInsights = () => {
               <div className="flex-1 space-y-4">
                 {isEditing ? (
                   <>
-                    <Input
-                      value={userInfo.name}
-                      onChange={(e) =>
-                        setUserInfo((prev) => ({
-                          ...prev,
-                          name: e.target.value,
-                        }))
-                      }
-                      placeholder="Full Name"
-                      className="bg-input/30 border-border/50"
-                    />
-                    <Input
-                      value={userInfo.email}
-                      onChange={(e) =>
-                        setUserInfo((prev) => ({
-                          ...prev,
-                          email: e.target.value,
-                        }))
-                      }
-                      placeholder="Email Address"
-                      type="email"
-                      className="bg-input/30 border-border/50"
-                    />
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium text-muted-foreground">
+                        Full Name
+                      </label>
+                      <Input
+                        value={editFormData.name}
+                        onChange={(e) =>
+                          setEditFormData((prev) => ({
+                            ...prev,
+                            name: e.target.value,
+                          }))
+                        }
+                        placeholder="Full Name"
+                        className="bg-input/30 border-border/50"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium text-muted-foreground">
+                        Username
+                      </label>
+                      <Input
+                        value={editFormData.username}
+                        onChange={(e) =>
+                          setEditFormData((prev) => ({
+                            ...prev,
+                            username: e.target.value,
+                          }))
+                        }
+                        placeholder="Username"
+                        className="bg-input/30 border-border/50"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium text-muted-foreground">
+                        Email Address
+                      </label>
+                      <Input
+                        value={editFormData.email}
+                        onChange={(e) =>
+                          setEditFormData((prev) => ({
+                            ...prev,
+                            email: e.target.value,
+                          }))
+                        }
+                        placeholder="Email Address"
+                        type="email"
+                        className="bg-input/30 border-border/50"
+                      />
+                    </div>
                   </>
                 ) : (
                   <>
@@ -411,7 +720,12 @@ const ProfileInsights = () => {
                       <h3 className="text-xl font-semibold">
                         {userInfo.name || "Your Name"}
                       </h3>
-                      <p className="text-muted-foreground">{userInfo.email}</p>
+                      <p className="text-muted-foreground">
+                        @{userInfo.username}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {userInfo.email}
+                      </p>
                     </div>
                     <p className="text-sm text-muted-foreground">
                       Member since {userInfo.dateJoined.toLocaleDateString()}
@@ -423,25 +737,101 @@ const ProfileInsights = () => {
 
             {isEditing ? (
               <div className="space-y-4">
-                <Textarea
-                  value={userInfo.bio}
-                  onChange={(e) =>
-                    setUserInfo((prev) => ({ ...prev, bio: e.target.value }))
-                  }
-                  placeholder="Tell us a bit about yourself and your wellness goals..."
-                  className="bg-input/30 border-border/50 min-h-[100px]"
-                />
-                <div className="flex justify-end space-x-2">
-                  <Button variant="ghost" onClick={() => setIsEditing(false)}>
-                    Cancel
-                  </Button>
-                  <Button onClick={handleSave} className="btn-mindful">
-                    Save Changes
-                  </Button>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-muted-foreground">
+                    Bio
+                  </label>
+                  <Textarea
+                    value={editFormData.bio}
+                    onChange={(e) =>
+                      setEditFormData((prev) => ({
+                        ...prev,
+                        bio: e.target.value,
+                      }))
+                    }
+                    placeholder="Tell us a bit about yourself and your wellness goals..."
+                    className="bg-input/30 border-border/50 min-h-[100px]"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-muted-foreground">
+                    New Password (optional)
+                  </label>
+                  <Input
+                    type="password"
+                    value={editFormData.password}
+                    onChange={(e) =>
+                      setEditFormData((prev) => ({
+                        ...prev,
+                        password: e.target.value,
+                      }))
+                    }
+                    placeholder="Leave blank to keep current password"
+                    className="bg-input/30 border-border/50"
+                  />
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border/50">
+                  <div className="flex gap-2 flex-1">
+                    <Button
+                      variant="ghost"
+                      onClick={handleEditToggle}
+                      disabled={loading}
+                      className="flex-1"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleSave}
+                      disabled={loading}
+                      className="btn-therapeutic flex-1"
+                    >
+                      <Save className="h-4 w-4 mr-2" />
+                      {loading ? "Saving..." : "Save Changes"}
+                    </Button>
+                  </div>
+
+                  {/* Delete Account Dialog */}
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="destructive"
+                        className="sm:w-auto"
+                        disabled={loading}
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete Account
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          Are you absolutely sure?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This action cannot be undone. This will permanently
+                          delete your account and remove all your data including
+                          journal entries, chat sessions, and progress tracking
+                          from our servers.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={handleDeleteAccount}
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        >
+                          Yes, Delete My Account
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
               </div>
             ) : (
-              userInfo.bio && (
+              userInfo.bio &&
+              userInfo.bio !== "No bio set yet" && (
                 <p className="text-foreground/80 italic">{userInfo.bio}</p>
               )
             )}
@@ -490,7 +880,7 @@ const ProfileInsights = () => {
           </CardContent>
         </Card>
 
-        {/* Achievements */}
+        {/* Achievements - Keep your existing code */}
         <Card className="card-mindful">
           <CardHeader>
             <CardTitle className="flex items-center space-x-2">
@@ -502,7 +892,6 @@ const ProfileInsights = () => {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* Unlocked Achievements */}
             {unlockedAchievements.length > 0 && (
               <div className="space-y-3">
                 <h4 className="font-medium text-sm text-foreground">
@@ -541,7 +930,6 @@ const ProfileInsights = () => {
               </div>
             )}
 
-            {/* Progress Achievements */}
             {progressAchievements.length > 0 && (
               <div className="space-y-3">
                 <h4 className="font-medium text-sm text-foreground">
@@ -581,7 +969,6 @@ const ProfileInsights = () => {
               </div>
             )}
 
-            {/* Locked Achievements */}
             {lockedAchievements.length > 0 && (
               <div className="space-y-3">
                 <h4 className="font-medium text-sm text-muted-foreground">
