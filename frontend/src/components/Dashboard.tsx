@@ -43,11 +43,11 @@ const Dashboard = () => {
     const savedJournals = localStorage.getItem("journalEntries");
     const parsedJournals: JournalEntry[] = savedJournals
       ? JSON.parse(savedJournals).map(
-          (e: { id: string; date: string; moodScore: number }) => ({
-            ...e,
-            date: new Date(e.date),
-          })
-        )
+        (e: { id: string; date: string; moodScore: number }) => ({
+          ...e,
+          date: new Date(e.date),
+        })
+      )
       : [];
     setJournalEntries(parsedJournals);
 
@@ -97,7 +97,7 @@ const Dashboard = () => {
 
   const averageMood = journalEntries.length
     ? journalEntries.reduce((sum, e) => sum + (e.moodScore || 5), 0) /
-      journalEntries.length
+    journalEntries.length
     : 0;
 
   const userFeatures = [
@@ -172,13 +172,22 @@ const Dashboard = () => {
             </p>
           </div>
           <div className="flex items-center space-x-4">
+             {/* Replace the existing Profile button with:  AKSHAN CODE
             <Button
+              variant="outline"
+              onClick={() => navigate("/profile-settings")}
+              className="border-border/50 bg-transparent backdrop-blur-sm"
+            >
+              <User className="h-4 w-4 mr-2" /> Profile
+            </Button>  */}
+
+            <Button 
               variant="outline"
               onClick={() => navigate("/profile")}
               className="border-border/50 bg-transparent backdrop-blur-sm"
             >
               <User className="h-4 w-4 mr-2" /> Profile
-            </Button>
+            </Button> 
             <Button
               variant="ghost"
               onClick={handleLogout}
@@ -299,14 +308,12 @@ const Dashboard = () => {
 
             {/* Days Streak */}
             <div
-              className={`card-mindful p-4 rounded-xl text-center ${
-                streakWarning ? "bg-yellow-100" : ""
-              }`}
+              className={`card-mindful p-4 rounded-xl text-center ${streakWarning ? "bg-yellow-100" : ""
+                }`}
             >
               <div
-                className={`text-2xl font-bold ${
-                  streakWarning ? "text-yellow-600" : "text-therapeutic"
-                } mb-1`}
+                className={`text-2xl font-bold ${streakWarning ? "text-yellow-600" : "text-therapeutic"
+                  } mb-1`}
               >
                 {daysStreak}
               </div>
