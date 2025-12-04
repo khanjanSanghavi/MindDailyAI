@@ -31,6 +31,7 @@ const ChatInterface = () => {
   const [isTyping, setIsTyping] = useState(false);
   const [sessionStart] = useState(new Date());
   const [messageCount, setMessageCount] = useState(0);
+  const [backendState, setBackendState] = useState<any | null>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -84,7 +85,15 @@ const handleSendMessage = async () => {
     const token = localStorage.getItem("accessToken");
     if (!token) throw new Error("User not logged in");
 
-    const state = buildState(userMessage.content);
+    // Use backend state if available, otherwise create new one
+    const stateToSend = backendState ? { 
+      ...backendState, 
+      currinput: userMessage.content, 
+      input: userMessage.content 
+    } : buildState(userMessage.content);
+
+    console.log("DEBUG FRONTEND - Sending state to backend:", stateToSend);
+    console.log("DEBUG FRONTEND - psychologist_session being sent:", stateToSend.psychologist_session?.length);
 
     const res = await fetch("http://127.0.0.1:8000/api/chat", {
       method: "POST",
@@ -92,11 +101,20 @@ const handleSendMessage = async () => {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${token}`  // <-- attach JWT here
       },
-      body: JSON.stringify({ input: userMessage.content, state })
+      body: JSON.stringify({ input: userMessage.content, state: stateToSend })
     });
 
     if (!res.ok) throw new Error(`Error ${res.status}`);
     const data = await res.json();
+
+    // Store returned state for next request
+    if (data.state) {
+      console.log("DEBUG FRONTEND - Storing backend state:", data.state);
+      console.log("DEBUG FRONTEND - psychologist_session:", data.state.psychologist_session);
+      setBackendState(data.state);
+    } else {
+      console.log("DEBUG FRONTEND - No state in response:", data);
+    }
 
     const aiResponse: Message = {
       id: (Date.now() + 1).toString(),
@@ -201,7 +219,7 @@ const handleSendMessage = async () => {
       </header>
 
       {/* Chat Area */}
-<div className="max-w-4xl mx-auto flex flex-col h-screen">
+<div className="max-w-4xl mx-auto flex flex-col h-[calc(100vh-80px)]">
         {/* Messages */}
  <div className="flex-1 p-4 space-y-4 overflow-y-auto scrollbar-hide">
           {messages.map((message) => (

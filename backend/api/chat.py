@@ -17,7 +17,12 @@ def chat_endpoint(req: ChatRequest,
                   db: Session = Depends(get_db), 
                   current_user: DBModels.User = Depends(get_current_user)):
 
-    # 1️⃣ Ensure session exists (or create new one)
+    print(f"DEBUG API - Received state: {req.state}")
+    if req.state:
+        print(f"DEBUG API - psychologist_session length: {len(req.state.psychologist_session)}")
+        print(f"DEBUG API - psychologist_session: {req.state.psychologist_session}")
+
+    # 1️ Ensure session exists (or create new one)
     if not req.session_id:
         new_session = DBModels.UserSession(user_id=current_user.id)  # <-- use .id, not ["id"]
         db.add(new_session)
@@ -33,7 +38,7 @@ def chat_endpoint(req: ChatRequest,
             raise HTTPException(status_code=404, detail="Session not found")
         session_id = session.id
 
-    # 2️⃣ Manage chat state
+    # 2️ Manage chat state
     state = req.state or ChatState(
         currinput=req.input,
         input=req.input,
@@ -53,11 +58,11 @@ def chat_endpoint(req: ChatRequest,
     state.currinput = req.input
     state.input = req.input
 
-    # 3️⃣ Run pipeline to get assistant response
+    # 3️ Run pipeline to get assistant response
     new_state = run_pipeline(state,db = db, user_id=current_user.id)
     resp = new_state.response or new_state.safety or "Thanks for your message."
 
-    # 4️⃣ Save conversation (user + assistant)
+    # 4️ Save conversation (user + assistant)
     user_msg = DBModels.Conversation(
         user_id=current_user.id,
         session_id=session_id,
@@ -73,7 +78,7 @@ def chat_endpoint(req: ChatRequest,
     db.add_all([user_msg, bot_msg])
     db.commit()
 
-    # 5️⃣ Return session_id + response
+    # 5️ Return session_id + response
     return ChatResponse(
         response=resp,
         session_id=session_id, #type:ignore
